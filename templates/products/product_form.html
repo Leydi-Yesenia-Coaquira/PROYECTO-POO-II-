@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Edit Product{% else %}Add Product{% endif %}{% endblock %}
+
+{% block content %}
+<style>
+  .page-header { background: linear-gradient(135deg, #6E8B7A 0%, #C08C88 100%); border-radius: 12px; padding: 1.5rem 2rem; color: #fff; margin-bottom: 1.5rem; }
+  .form-card { border: none; border-radius: 12px; }
+  .form-card .card-header { background: #fff; border-bottom: 1px solid #eee; }
+  .form-label { font-weight: 500; font-size: 0.875rem; color: #495057; }
+  .form-control:focus, .form-select:focus { border-color: #6E8B7A; box-shadow: 0 0 0 0.2rem rgba(110,139,122,0.15); }
+  .btn-primary { background-color: #6E8B7A; border-color: #6E8B7A; }
+  .btn-primary:hover { background-color: #52695C; border-color: #52695C; }
+  .invalid-feedback { font-size: 0.8rem; }
+</style>
+
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <h4 class="mb-0 fw-bold">{% if form.instance.pk %}Edit Product{% else %}Add Product{% endif %}</h4>
+    <a href="{% url 'product_list' %}" class="btn btn-light btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Products
+    </a>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      <i class="bi bi-exclamation-circle me-2"></i>
+      {% for error in form.non_field_errors %}
+      <div>{{ error }}</div>
+      {% endfor %}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+      <!-- Left Column -->
+      <div class="col-lg-8">
+        <div class="card form-card shadow-sm mb-4">
+          <div class="card-header">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-info-circle me-2" style="color:#6E8B7A;"></i>Basic Information</h6>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="{{ form.name.id_for_label }}" class="form-label">Product Name <span class="text-danger">*</span></label>
+                {{ form.name }}
+                {% if form.name.errors %}
+                <div class="invalid-feedback d-block">{{ form.name.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-6">
+                <label for="{{ form.sku.id_for_label }}" class="form-label">SKU <span class="text-danger">*</span></label>
+                {{ form.sku }}
+                {% if form.sku.errors %}
+                <div class="invalid-feedback d-block">{{ form.sku.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-6">
+                <label for="{{ form.barcode.id_for_label }}" class="form-label">Barcode</label>
+                {{ form.barcode }}
+                {% if form.barcode.errors %}
+                <div class="invalid-feedback d-block">{{ form.barcode.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-6">
+                <label for="{{ form.category.id_for_label }}" class="form-label">Category <span class="text-danger">*</span></label>
+                {{ form.category }}
+                {% if form.category.errors %}
+                <div class="invalid-feedback d-block">{{ form.category.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-6">
+                <label for="{{ form.brand.id_for_label }}" class="form-label">Brand</label>
+                {{ form.brand }}
+                {% if form.brand.errors %}
+                <div class="invalid-feedback d-block">{{ form.brand.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-6">
+                <label for="{{ form.supplier.id_for_label }}" class="form-label">Supplier</label>
+                {{ form.supplier }}
+                {% if form.supplier.errors %}
+                <div class="invalid-feedback d-block">{{ form.supplier.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-12">
+                <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                <div class="invalid-feedback d-block">{{ form.description.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pricing & Stock Card -->
+        <div class="card form-card shadow-sm">
+          <div class="card-header">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-tag me-2" style="color:#C08C88;"></i>Pricing & Stock</h6>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label for="{{ form.purchase_price.id_for_label }}" class="form-label">Purchase Price <span class="text-danger">*</span></label>
+                {{ form.purchase_price }}
+                {% if form.purchase_price.errors %}
+                <div class="invalid-feedback d-block">{{ form.purchase_price.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4">
+                <label for="{{ form.selling_price.id_for_label }}" class="form-label">Selling Price <span class="text-danger">*</span></label>
+                {{ form.selling_price }}
+                {% if form.selling_price.errors %}
+                <div class="invalid-feedback d-block">{{ form.selling_price.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4">
+                <label for="{{ form.discount.id_for_label }}" class="form-label">Discount (%)</label>
+                {{ form.discount }}
+                {% if form.discount.errors %}
+                <div class="invalid-feedback d-block">{{ form.discount.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4">
+                <label for="{{ form.tax_rate.id_for_label }}" class="form-label">Tax Rate (%)</label>
+                {{ form.tax_rate }}
+                {% if form.tax_rate.errors %}
+                <div class="invalid-feedback d-block">{{ form.tax_rate.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4">
+                <label for="{{ form.stock_quantity.id_for_label }}" class="form-label">Stock Quantity <span class="text-danger">*</span></label>
+                {{ form.stock_quantity }}
+                {% if form.stock_quantity.errors %}
+                <div class="invalid-feedback d-block">{{ form.stock_quantity.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4">
+                <label for="{{ form.minimum_stock.id_for_label }}" class="form-label">Minimum Stock</label>
+                {{ form.minimum_stock }}
+                {% if form.minimum_stock.errors %}
+                <div class="invalid-feedback d-block">{{ form.minimum_stock.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4">
+                <label for="{{ form.warranty.id_for_label }}" class="form-label">Warranty (months)</label>
+                {{ form.warranty }}
+                {% if form.warranty.errors %}
+                <div class="invalid-feedback d-block">{{ form.warranty.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4">
+                <label for="{{ form.image.id_for_label }}" class="form-label">Product Image</label>
+                {{ form.image }}
+                {% if form.image.errors %}
+                <div class="invalid-feedback d-block">{{ form.image.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-4 d-flex align-items-end">
+                <div class="form-check form-switch">
+                  {{ form.is_active }}
+                  <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active</label>
+                </div>
+                {% if form.is_active.errors %}
+                <div class="invalid-feedback d-block">{{ form.is_active.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column / Sidebar -->
+      <div class="col-lg-4">
+        <div class="card form-card shadow-sm mb-4">
+          <div class="card-header">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-image me-2" style="color:#6E8B7A;"></i>Image Preview</h6>
+          </div>
+          <div class="card-body text-center">
+            {% if form.instance.pk and form.instance.image %}
+            <img src="{{ form.instance.image.url }}" alt="Product" class="img-fluid rounded" style="max-height:200px;">
+            {% else %}
+            <div class="bg-light rounded d-flex align-items-center justify-content-center" style="height:200px;">
+              <div class="text-muted">
+                <i class="bi bi-image display-4 d-block mb-2"></i>
+                <small>No image uploaded</small>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="d-grid gap-2">
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg me-2"></i>{% if form.instance.pk %}Update Product{% else %}Create Product{% endif %}
+          </button>
+          <a href="{% url 'product_list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-x-lg me-2"></i>Cancel
+          </a>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

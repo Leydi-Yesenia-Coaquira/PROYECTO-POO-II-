@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt - {{ sale.invoice_number }}</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Courier New', monospace; background: #f5f5f5; display: flex; justify-content: center; padding: 20px; }
+        .receipt { background: #fff; max-width: 400px; width: 100%; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .store-name { text-align: center; font-size: 20px; font-weight: bold; margin-bottom: 4px; }
+        .store-info { text-align: center; font-size: 12px; color: #666; margin-bottom: 4px; }
+        .store-info span { display: block; }
+        .divider { border: none; border-top: 1px dashed #333; margin: 12px 0; }
+        .receipt-info { margin-bottom: 10px; }
+        .receipt-info div { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+        .receipt-info .label { color: #666; }
+        .items-table { width: 100%; font-size: 12px; margin: 10px 0; }
+        .items-table th { text-align: left; padding: 4px 0; border-bottom: 1px dashed #333; }
+        .items-table td { padding: 4px 0; }
+        .totals { margin: 10px 0; font-size: 12px; }
+        .totals .row { display: flex; justify-content: space-between; margin-bottom: 3px; }
+        .totals .grand-total { font-size: 16px; font-weight: bold; border-top: 1px dashed #333; padding-top: 6px; margin-top: 6px; }
+        .receipt-footer { text-align: center; font-size: 11px; color: #666; margin-top: 10px; }
+        .print-btn { display: block; width: 100%; margin-top: 15px; padding: 10px; background: #6E8B7A; color: #fff; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; text-align: center; }
+        .print-btn:hover { background: #52695C; }
+        @media print {
+            body { background: #fff; padding: 0; }
+            .receipt { box-shadow: none; padding: 10px; }
+            .print-btn { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="receipt">
+        <div class="store-name">{% if store_settings %}{{ store_settings.store_name }}{% else %}VentaMYPE{% endif %}</div>
+        <div class="store-info">
+            {% if store_settings and store_settings.address %}<span>{{ store_settings.address }}</span>{% endif %}
+            {% if store_settings and store_settings.phone %}<span>Tel: {{ store_settings.phone }}</span>{% endif %}
+            <span style="margin-top:4px;font-weight:bold;color:#111;">{{ sale.get_receipt_type_display|upper }}</span>
+            <span style="font-size:10px;color:#b02a37;">COMPROBANTE INTERNO - SIN VALIDEZ SUNAT</span>
+        </div>
+
+        <hr class="divider">
+
+        <div class="receipt-info">
+            <div><span class="label">N° Comprobante:</span> <strong>{{ sale.invoice_number }}</strong></div>
+            <div><span class="label">Fecha:</span> {{ sale.created_at|date:"d/m/Y H:i" }}</div>
+            <div><span class="label">Cajero:</span> {{ sale.cashier.get_full_name|default:sale.cashier.username }}</div>
+            <div><span class="label">Cliente:</span> {{ sale.customer.full_name|default:"Cliente Mostrador" }}</div>
+            {% if sale.customer and sale.customer.document_number %}
+            <div><span class="label">{{ sale.customer.document_type }}:</span> {{ sale.customer.document_number }}</div>
+            {% endif %}
+            <div><span class="label">Estrategia Desc.:</span> {{ sale.discount_strategy }}</div>
+        </div>
+
+        <hr class="divider">
+
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Qty x Price</th>
+                    <th style="text-align:right;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.product.name|truncatechars:22 }}</td>
+                    <td>{{ item.quantity }} x {{ item.unit_price|floatformat:2 }}</td>
+                    <td style="text-align:right;">{{ item.total|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="totals">
+            <div class="row"><span>Subtotal</span><span>{{ sale.subtotal|floatformat:2 }}</span></div>
+            {% if sale.discount_amount > 0 %}
+            <div class="row"><span>Discount</span><span>-{{ sale.discount_amount|floatformat:2 }}</span></div>
+            {% endif %}
+            {% if sale.tax_amount > 0 %}
+            <div class="row"><span>Impuesto ref.</span><span>{{ sale.tax_amount|floatformat:2 }}</span></div>
+            {% endif %}
+            {% if sale.packaging_fee > 0 %}
+            <div class="row"><span>Empaque Regalo</span><span>{{ sale.packaging_fee|floatformat:2 }}</span></div>
+            {% endif %}
+            <div class="row grand-total"><span>TOTAL</span><span>{{ sale.grand_total|floatformat:2 }}</span></div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="receipt-info">
+            <div><span class="label">Payment:</span> {{ sale.get_payment_method_display }}</div>
+            <div><span class="label">Received:</span> {{ sale.amount_received|floatformat:2 }}</div>
+            <div><span class="label">Change:</span> {{ sale.change_amount|floatformat:2 }}</div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="receipt-footer">
+            {% if store_settings and store_settings.receipt_footer %}
+                {{ store_settings.receipt_footer|linebreaksbr }}
+            {% else %}
+                Thank you for your purchase!<br>Visit us again.
+            {% endif %}
+        </div>
+
+        <button class="print-btn" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print Receipt</button>
+    </div>
+</body>
+</html>

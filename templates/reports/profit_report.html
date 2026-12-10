@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}Profit Report{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-cash-stack me-2" style="color:#6E8B7A;"></i>Profit Report</h4>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted">Date From</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted">Date To</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-filter me-1"></i>Apply</button>
+                <a href="{% url 'profit_report' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(110,139,122,0.1);">
+                    <i class="bi bi-currency-dollar fs-4" style="color:#6E8B7A;"></i>
+                </div>
+                <h3 class="fw-bold mb-1" style="color:#6E8B7A;">{{ total_revenue|floatformat:2 }}</h3>
+                <small class="text-muted">Total Revenue</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(220,53,69,0.1);">
+                    <i class="bi bi-arrow-down-circle fs-4" style="color:#dc3545;"></i>
+                </div>
+                <h3 class="fw-bold mb-1" style="color:#dc3545;">{{ total_cost|floatformat:2 }}</h3>
+                <small class="text-muted">Total Cost</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(40,167,69,0.1);">
+                    <i class="bi bi-arrow-up-circle fs-4" style="color:#28a745;"></i>
+                </div>
+                <h3 class="fw-bold mb-1" style="color:#28a745;">{{ total_profit|floatformat:2 }}</h3>
+                <small class="text-muted">Total Profit</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(192,140,136,0.1);">
+                    <i class="bi bi-percent fs-4" style="color:#C08C88;"></i>
+                </div>
+                <h3 class="fw-bold mb-1" style="color:#C08C88;">{% if total_revenue %}{% widthratio total_profit total_revenue 100 %}%{% else %}0%{% endif %}</h3>
+                <small class="text-muted">Profit Margin</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0"><i class="bi bi-bar-chart me-2"></i>Daily Profit</h6>
+    </div>
+    <div class="card-body">
+        <canvas id="profitChart" height="100"></canvas>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0"><i class="bi bi-list-ul me-2"></i>Daily Breakdown</h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th class="text-end">Revenue</th>
+                        <th class="text-end">Cost</th>
+                        <th class="text-end">Profit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in daily_profit %}
+                    <tr>
+                        <td class="fw-semibold">{{ day.date|date:"M d, Y" }}</td>
+                        <td class="text-end">{{ day.revenue|floatformat:2 }}</td>
+                        <td class="text-end text-danger">{{ day.cost|floatformat:2 }}</td>
+                        <td class="text-end fw-bold" style="color:{% if day.profit >= 0 %}#28a745{% else %}#dc3545{% endif %};">{{ day.profit|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox display-6 d-block mb-2"></i>No data for selected period.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const dates = [{% for d in daily_profit %}'{{ d.date|date:"M d" }}',{% endfor %}];
+const profits = [{% for d in daily_profit %}{{ d.profit|unlocalize }},{% endfor %}];
+
+const ctx = document.getElementById('profitChart').getContext('2d');
+new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: dates,
+        datasets: [{
+            label: 'Daily Profit',
+            data: profits,
+            backgroundColor: profits.map(v => v >= 0 ? 'rgba(40,167,69,0.6)' : 'rgba(220,53,69,0.6)'),
+            borderColor: profits.map(v => v >= 0 ? '#28a745' : '#dc3545'),
+            borderWidth: 1,
+            borderRadius: 4,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { grid: { color: 'rgba(0,0,0,0.05)' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+</script>
+{% endblock %}

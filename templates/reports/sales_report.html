@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}Sales Report{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-graph-up me-2" style="color:#6E8B7A;"></i>Sales Report</h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success btn-sm" href="{% url 'sales_report_csv' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}"><i class="bi bi-filetype-csv me-1"></i>Exportar CSV</a>
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'sales_report_pdf' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}" target="_blank"><i class="bi bi-file-earmark-pdf me-1"></i>Exportar PDF</a>
+        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted">Date From</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted">Date To</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-filter me-1"></i>Apply</button>
+                <a href="{% url 'sales_report' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(110,139,122,0.1);">
+                    <i class="bi bi-currency-dollar fs-4" style="color:#6E8B7A;"></i>
+                </div>
+                <h3 class="fw-bold mb-1" style="color:#6E8B7A;">{{ summary.total_sales|default:0|floatformat:2 }}</h3>
+                <small class="text-muted">Total Sales</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(40,167,69,0.1);">
+                    <i class="bi bi-receipt fs-4" style="color:#28a745;"></i>
+                </div>
+                <h3 class="fw-bold mb-1" style="color:#28a745;">{{ summary.total_count|default:0 }}</h3>
+                <small class="text-muted">Total Orders</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(192,140,136,0.1);">
+                    <i class="bi bi-graph-up-arrow fs-4" style="color:#C08C88;"></i>
+                </div>
+                <h3 class="fw-bold mb-1" style="color:#C08C88;">{% if summary.total_count %}{{ summary.total_sales|default:0|floatformat:2 }}{% else %}0.00{% endif %}</h3>
+                <small class="text-muted">Average Order Value</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0"><i class="bi bi-bar-chart me-2"></i>Daily Sales</h6>
+    </div>
+    <div class="card-body">
+        <canvas id="salesChart" height="100"></canvas>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0"><i class="bi bi-list-ul me-2"></i>Sales Details</h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="salesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Customer</th>
+                        <th>Date</th>
+                        <th>Payment</th>
+                        <th class="text-end">Total</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in sales %}
+                    <tr>
+                        <td><span class="fw-semibold" style="color:#6E8B7A;">{{ sale.invoice_number }}</span></td>
+                        <td>{{ sale.customer.full_name|default:"Walk-in" }}</td>
+                        <td>{{ sale.created_at|date:"M d, Y H:i" }}</td>
+                        <td><span class="badge bg-light text-dark">{{ sale.get_payment_method_display }}</span></td>
+                        <td class="text-end fw-bold">{{ sale.grand_total|floatformat:2 }}</td>
+                        <td>
+                            {% if sale.status == 'completed' %}
+                            <span class="badge bg-success">Completed</span>
+                            {% elif sale.status == 'cancelled' %}
+                            <span class="badge bg-danger">Cancelled</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">{{ sale.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const dates = [{% for d in daily_sales %}'{{ d.date|date:"M d" }}',{% endfor %}];
+const totals = [{% for d in daily_sales %}{{ d.total|unlocalize }},{% endfor %}];
+
+const ctx = document.getElementById('salesChart').getContext('2d');
+new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: dates,
+        datasets: [{
+            label: 'Daily Sales',
+            data: totals,
+            backgroundColor: 'rgba(110,139,122,0.6)',
+            borderColor: '#6E8B7A',
+            borderWidth: 1,
+            borderRadius: 4,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+
+function exportCSV() {
+    let csv = 'Invoice,Customer,Date,Payment,Total,Status\n';
+    document.querySelectorAll('#salesTable tbody tr').forEach(row => {
+        const cols = row.querySelectorAll('td');
+        if (cols.length >= 6) {
+            csv += `"${cols[0].textContent.trim()}","${cols[1].textContent.trim()}","${cols[2].textContent.trim()}","${cols[3].textContent.trim()}","${cols[4].textContent.trim()}","${cols[5].textContent.trim()}"\n`;
+        }
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sales_report.csv';
+    a.click();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block title %}Panel de Florería{% endblock %}
+
+{% block content %}
+<style>
+  .stat-card { border: none; border-radius: 12px; transition: transform 0.2s; }
+  .stat-card:hover { transform: translateY(-2px); }
+  .stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+  .stat-value { font-size: 1.5rem; font-weight: 700; color: #1a1a2e; }
+  .stat-label { font-size: 0.8rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; }
+  .summary-card { border: none; border-radius: 12px; }
+  .summary-card .card-body { padding: 1.25rem; }
+  .summary-label { font-size: 0.78rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; }
+  .summary-value { font-size: 1.3rem; font-weight: 700; }
+  .chart-card { border: none; border-radius: 12px; }
+  .section-card { border: none; border-radius: 12px; }
+  .table th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; border-bottom-width: 1px; }
+</style>
+
+<div class="container-fluid">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="mb-0 fw-bold"><i class="bi bi-flower1 me-2" style="color:#6E8B7A;"></i>Panel de Florería</h4>
+      <small class="text-muted">Resumen operativo de arreglos, pedidos e inventario</small>
+    </div>
+    <a href="{% url 'pos' %}" class="btn btn-sm text-white" style="background:#6E8B7A;">
+      <i class="bi bi-flower1 me-1"></i>Abrir Punto de Venta
+    </a>
+  </div>
+
+  <!-- Stat Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-2 col-lg-4 col-md-6">
+      <div class="card stat-card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-3">
+            <div class="stat-icon" style="background:#EDF2EE; color:#6E8B7A;">
+              <i class="bi bi-cash-stack"></i>
+            </div>
+          </div>
+          <div class="stat-value">{{ today_sales_total|floatformat:2 }}</div>
+          <div class="stat-label">Ventas de Hoy</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-2 col-lg-4 col-md-6">
+      <div class="card stat-card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-3">
+            <div class="stat-icon" style="background:#F7EEEB; color:#C08C88;">
+              <i class="bi bi-receipt"></i>
+            </div>
+          </div>
+          <div class="stat-value">{{ today_sales_count }}</div>
+          <div class="stat-label">Pedidos de Hoy</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-2 col-lg-4 col-md-6">
+      <div class="card stat-card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-3">
+            <div class="stat-icon" style="background:#EDF2EE; color:#3D8B63;">
+              <i class="bi bi-flower2"></i>
+            </div>
+          </div>
+          <div class="stat-value">{{ total_products }}</div>
+          <div class="stat-label">Arreglos y Flores</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-2 col-lg-4 col-md-6">
+      <div class="card stat-card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-3">
+            <div class="stat-icon" style="background:#FBF4E4; color:#A87D28;">
+              <i class="bi bi-exclamation-triangle"></i>
+            </div>
+          </div>
+          <div class="stat-value">{{ low_stock_count }}</div>
+          <div class="stat-label">Stock Bajo</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-2 col-lg-4 col-md-6">
+      <div class="card stat-card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-3">
+            <div class="stat-icon" style="background:#EDF2EE; color:#6E8B7A;">
+              <i class="bi bi-people"></i>
+            </div>
+          </div>
+          <div class="stat-value">{{ total_customers }}</div>
+          <div class="stat-label">Clientes</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-2 col-lg-4 col-md-6">
+      <div class="card stat-card shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-3">
+            <div class="stat-icon" style="background:#F7EEEB; color:#C08C88;">
+              <i class="bi bi-graph-up-arrow"></i>
+            </div>
+          </div>
+          <div class="stat-value">{{ total_profit|floatformat:2 }}</div>
+          <div class="stat-label">Ganancia Total</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sales Summary -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-4">
+      <div class="card summary-card shadow-sm">
+        <div class="card-body text-center">
+          <div class="summary-label mb-1">Esta Semana</div>
+          <div class="summary-value" style="color:#6E8B7A;">{{ week_sales_total|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card summary-card shadow-sm">
+        <div class="card-body text-center">
+          <div class="summary-label mb-1">Este Mes</div>
+          <div class="summary-value" style="color:#C08C88;">{{ month_sales_total|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card summary-card shadow-sm">
+        <div class="card-body text-center">
+          <div class="summary-label mb-1">Histórico</div>
+          <div class="summary-value" style="color:#3D8B63;">{{ all_time_sales_total|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sales Chart -->
+  <div class="row g-3 mb-4">
+    <div class="col-12">
+      <div class="card chart-card shadow-sm">
+        <div class="card-header bg-white border-bottom">
+          <h6 class="mb-0 fw-bold">Resumen de Ventas (30 días)</h6>
+        </div>
+        <div class="card-body">
+          <canvas id="salesChart" height="300"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <!-- Recent Sales -->
+    <div class="col-xl-8">
+      <div class="card section-card shadow-sm">
+        <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold">Ventas Recientes</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Payment</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for sale in recent_sales %}
+                <tr>
+                  <td class="fw-semibold">{{ sale.invoice_number }}</td>
+                  <td>{{ sale.customer|default:"Walk-in" }}</td>
+                  <td>{{ sale.created_at|date:"M d, Y" }}</td>
+                  <td>{{ sale.get_payment_method_display }}</td>
+                  <td class="fw-semibold">{{ sale.grand_total|floatformat:2 }}</td>
+                  <td>
+                    {% if sale.status == "completed" %}
+                    <span class="badge bg-success">Completed</span>
+                    {% elif sale.status == "pending" %}
+                    <span class="badge bg-warning text-dark">Pending</span>
+                    {% else %}
+                    <span class="badge bg-danger">Cancelled</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="6" class="text-center py-4 text-muted">No recent sales.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Selling Products -->
+    <div class="col-xl-4">
+      <div class="card section-card shadow-sm">
+        <div class="card-header bg-white border-bottom">
+          <h6 class="mb-0 fw-bold">Top Selling Products</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Qty Sold</th>
+                  <th>Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for product in top_products %}
+                <tr>
+                  <td class="fw-semibold">{{ product.product__name }}</td>
+                  <td>{{ product.qty }}</td>
+                  <td>{{ product.revenue|floatformat:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="3" class="text-center py-4 text-muted">No data available.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Low Stock Products -->
+  <div class="row g-3 mb-4">
+    <div class="col-12">
+      <div class="card section-card shadow-sm">
+        <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold">Low Stock Products</h6>
+          <span class="badge" style="background:#C08C88;">{{ low_stock_count }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>SKU</th>
+                  <th>Current Stock</th>
+                  <th>Min Stock</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for product in low_stock_products %}
+                <tr>
+                  <td class="fw-semibold">{{ product.name }}</td>
+                  <td>{{ product.sku }}</td>
+                  <td>{{ product.stock_quantity }}</td>
+                  <td>{{ product.minimum_stock }}</td>
+                  <td>
+                    {% if product.stock_quantity == 0 %}
+                    <span class="badge bg-danger">Out of Stock</span>
+                    {% else %}
+                    <span class="badge bg-warning text-dark">Low Stock</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 text-muted">All products are well stocked.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var ctx = document.getElementById('salesChart');
+  if (ctx) {
+    var dates = [];
+    var totals = [];
+    {% for item in sales_chart_data %}
+      dates.push('{{ item.date }}');
+      totals.push({{ item.total|unlocalize }});
+    {% endfor %}
+
+    new Chart(ctx.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: dates,
+        datasets: [{
+          label: 'Sales',
+          data: totals,
+          borderColor: '#6E8B7A',
+          backgroundColor: 'rgba(74, 107, 93, 0.1)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#6E8B7A',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: { color: 'rgba(0,0,0,0.05)' }
+          },
+          x: {
+            grid: { display: false }
+          }
+        }
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

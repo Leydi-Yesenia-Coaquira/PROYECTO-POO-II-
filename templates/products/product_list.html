@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Products{% endblock %}
+
+{% block content %}
+<style>
+  .page-header { background: linear-gradient(135deg, #6E8B7A 0%, #C08C88 100%); border-radius: 12px; padding: 1.5rem 2rem; color: #fff; margin-bottom: 1.5rem; }
+  .filter-card { border: none; border-radius: 12px; }
+  .table-card { border: none; border-radius: 12px; }
+  .table th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; border-bottom-width: 1px; }
+  .product-img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+  .btn-primary { background-color: #6E8B7A; border-color: #6E8B7A; }
+  .btn-primary:hover { background-color: #52695C; border-color: #52695C; }
+</style>
+
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <h4 class="mb-0 fw-bold">Products</h4>
+    <a href="{% url 'product_create' %}" class="btn btn-light btn-sm">
+      <i class="bi bi-plus-lg me-1"></i> Add Product
+    </a>
+  </div>
+
+  <!-- Filters -->
+  <div class="card filter-card shadow-sm mb-4">
+    <div class="card-body">
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-lg-4 col-md-6">
+          <label class="form-label small text-muted">Search</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Search products..." value="{{ query|default:'' }}">
+          </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label small text-muted">Category</label>
+          <select name="category" class="form-select">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"d" %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label small text-muted">Brand</label>
+          <select name="brand" class="form-select">
+            <option value="">All Brands</option>
+            {% for brand in brands %}
+            <option value="{{ brand.id }}" {% if selected_brand == brand.id|stringformat:"d" %}selected{% endif %}>{{ brand.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label small text-muted">Status</label>
+          <select name="status" class="form-select">
+            <option value="">All Status</option>
+            <option value="active" {% if selected_status == "active" %}selected{% endif %}>Active</option>
+            <option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>Inactive</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-funnel me-1"></i> Filter
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Products Table -->
+  <div class="card table-card shadow-sm">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Name</th>
+              <th>SKU</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in page_obj %}
+            <tr>
+              <td>
+                {% if product.image %}
+                <img src="{{ product.image.url }}" alt="{{ product.name }}" class="product-img">
+                {% else %}
+                <div class="product-img d-flex align-items-center justify-content-center bg-light text-muted">
+                  <i class="bi bi-image"></i>
+                </div>
+                {% endif %}
+              </td>
+              <td class="fw-semibold">{{ product.name }}</td>
+              <td><code>{{ product.sku }}</code></td>
+              <td>{{ product.category }}</td>
+              <td class="fw-semibold">{{ product.selling_price|floatformat:2 }}</td>
+              <td>
+                {% if product.stock_quantity == 0 %}
+                <span class="badge bg-danger">Out of Stock</span>
+                {% elif product.stock_quantity <= product.minimum_stock %}
+                <span class="badge bg-warning text-dark">{{ product.stock_quantity }}</span>
+                {% else %}
+                <span class="badge bg-success">{{ product.stock_quantity }}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if product.is_active %}
+                <span class="badge bg-success">Active</span>
+                {% else %}
+                <span class="badge bg-secondary">Inactive</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <a href="{% url 'product_detail' product.pk %}" class="btn btn-outline-primary" title="View">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{% url 'product_edit' product.pk %}" class="btn btn-outline-warning" title="Edit">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <form method="post" action="{% url 'product_delete' product.pk %}" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this product?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="8" class="text-center py-5">
+                <div class="text-muted">
+                  <i class="bi bi-inbox display-4 d-block mb-2"></i>
+                  <p class="mb-2">No products found.</p>
+                  <a href="{% url 'product_create' %}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i> Add your first product
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center">
+      <small class="text-muted">Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</small>
+      <nav>
+        <ul class="pagination pagination-sm mb-0">
+          {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_brand %}&brand={{ selected_brand }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}">
+              <i class="bi bi-chevron-left"></i>
+            </a>
+          </li>
+          {% endif %}
+          {% for num in page_obj.paginator.page_range %}
+          <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+            <a class="page-link" href="?page={{ num }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_brand %}&brand={{ selected_brand }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}">{{ num }}</a>
+          </li>
+          {% endfor %}
+          {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_brand %}&brand={{ selected_brand }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}">
+              <i class="bi bi-chevron-right"></i>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

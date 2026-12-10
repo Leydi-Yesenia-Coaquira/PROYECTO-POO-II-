@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Sales History{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-receipt me-2" style="color:#6E8B7A;"></i>Sales History</h4>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label small text-muted">Invoice #</label>
+                <input type="text" name="q" class="form-control" placeholder="Search invoice..." value="{{ query }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted">Date From</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted">Date To</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted">Payment Method</label>
+                <select name="payment" class="form-select">
+                    <option value="">All Methods</option>
+                    <option value="cash" {% if payment_filter == 'cash' %}selected{% endif %}>Cash</option>
+                    <option value="card" {% if payment_filter == 'card' %}selected{% endif %}>Card</option>
+                    <option value="bank_transfer" {% if payment_filter == 'bank_transfer' %}selected{% endif %}>Bank Transfer</option>
+                    <option value="other" {% if payment_filter == 'other' %}selected{% endif %}>Other</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted">Customer</label>
+                <select name="customer" class="form-select">
+                    <option value="">All Customers</option>
+                    {% for customer in customers %}
+                    <option value="{{ customer.pk }}" {% if customer_filter == customer.pk|stringformat:"d" %}selected{% endif %}>{{ customer.full_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i>Filter</button>
+                <a href="{% url 'sale_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        {% if sales %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Customer</th>
+                        <th>Cashier</th>
+                        <th>Date</th>
+                        <th>Payment</th>
+                        <th class="text-end">Subtotal</th>
+                        <th class="text-end">Discount</th>
+                        <th class="text-end">Tax</th>
+                        <th class="text-end">Total</th>
+                        <th>Status</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in sales %}
+                    <tr>
+                        <td><span class="fw-semibold" style="color:#6E8B7A;">{{ sale.invoice_number }}</span></td>
+                        <td>{{ sale.customer.full_name|default:"Walk-in" }}</td>
+                        <td>{{ sale.cashier.get_full_name|default:sale.cashier.username }}</td>
+                        <td>{{ sale.created_at|date:"M d, Y H:i" }}</td>
+                        <td><span class="badge bg-light text-dark">{{ sale.get_payment_method_display }}</span></td>
+                        <td class="text-end">{{ sale.subtotal|floatformat:2 }}</td>
+                        <td class="text-end text-danger">{{ sale.discount_amount|floatformat:2 }}</td>
+                        <td class="text-end">{{ sale.tax_amount|floatformat:2 }}</td>
+                        <td class="text-end fw-bold">{{ sale.grand_total|floatformat:2 }}</td>
+                        <td>
+                            {% if sale.status == 'completed' %}
+                            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Completed</span>
+                            {% elif sale.status == 'cancelled' %}
+                            <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Cancelled</span>
+                            {% elif sale.status == 'pending' %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Pending</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ sale.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'sale_detail' sale.pk %}" class="btn btn-outline-primary" title="View"><i class="bi bi-eye"></i></a>
+                                <a href="{% url 'sale_pdf' sale.pk %}" class="btn btn-outline-info" title="PDF" target="_blank"><i class="bi bi-file-earmark-pdf"></i></a>
+                                <a href="{% url 'sale_receipt' sale.pk %}" class="btn btn-outline-secondary" title="Print" target="_blank"><i class="bi bi-printer"></i></a>
+                                {% if sale.status != 'cancelled' %}
+                                <button class="btn btn-outline-danger" title="Cancel" onclick="cancelSale({{ sale.pk }}, '{{ sale.invoice_number }}')"><i class="bi bi-x-lg"></i></button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if sales.has_other_pages %}
+        <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top">
+            <small class="text-muted">Page {{ sales.number }} of {{ sales.paginator.num_pages }}</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if sales.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ sales.previous_page_number }}&q={{ query }}&date_from={{ date_from }}&date_to={{ date_to }}&payment={{ payment_filter }}&customer={{ customer_filter }}"><i class="bi bi-chevron-left"></i></a></li>
+                    {% endif %}
+                    {% for num in sales.paginator.page_range %}
+                    <li class="page-item {% if sales.number == num %}active{% endif %}">
+                        <a class="page-link" href="?page={{ num }}&q={{ query }}&date_from={{ date_from }}&date_to={{ date_to }}&payment={{ payment_filter }}&customer={{ customer_filter }}">{{ num }}</a>
+                    </li>
+                    {% endfor %}
+                    {% if sales.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ sales.next_page_number }}&q={{ query }}&date_from={{ date_from }}&date_to={{ date_to }}&payment={{ payment_filter }}&customer={{ customer_filter }}"><i class="bi bi-chevron-right"></i></a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-receipt display-1 text-muted"></i>
+            <h5 class="mt-3 text-muted">No sales found</h5>
+            <p class="text-muted">No sales match your filter criteria, or no sales have been made yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function cancelSale(id, invoice) {
+    if (!confirm('Are you sure you want to cancel sale ' + invoice + '? This action will restore stock and cannot be undone.')) return;
+    fetch('{% url "sale_list" %}' + id + '/cancel/', {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || 'Failed to cancel sale.');
+        }
+    })
+    .catch(() => alert('An error occurred.'));
+}
+</script>
+{% endblock %}

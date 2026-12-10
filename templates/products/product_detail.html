@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block content %}
+<style>
+  .page-header { background: linear-gradient(135deg, #6E8B7A 0%, #C08C88 100%); border-radius: 12px; padding: 1.5rem 2rem; color: #fff; margin-bottom: 1.5rem; }
+  .info-card { border: none; border-radius: 12px; }
+  .info-card .card-header { background: #fff; border-bottom: 1px solid #eee; }
+  .info-label { font-size: 0.78rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem; }
+  .info-value { font-size: 0.95rem; font-weight: 500; color: #1a1a2e; }
+  .product-img-main { border-radius: 12px; object-fit: cover; width: 100%; max-height: 400px; }
+  .btn-primary { background-color: #6E8B7A; border-color: #6E8B7A; }
+  .btn-primary:hover { background-color: #52695C; border-color: #52695C; }
+</style>
+
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <h4 class="mb-0 fw-bold">Product Details</h4>
+    <a href="{% url 'product_list' %}" class="btn btn-light btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Products
+    </a>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Image -->
+    <div class="col-lg-4">
+      <div class="card info-card shadow-sm mb-4">
+        <div class="card-body">
+          {% if product.image %}
+          <img src="{{ product.image.url }}" alt="{{ product.name }}" class="product-img-main">
+          {% else %}
+          <div class="bg-light rounded d-flex align-items-center justify-content-center" style="height:300px;">
+            <div class="text-muted text-center">
+              <i class="bi bi-image display-3 d-block mb-2"></i>
+              <small>No image available</small>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="d-grid gap-2">
+        <a href="{% url 'product_edit' product.pk %}" class="btn btn-primary">
+          <i class="bi bi-pencil me-2"></i>Edit Product
+        </a>
+        <form method="post" action="{% url 'product_delete' product.pk %}" onsubmit="return confirm('Are you sure you want to delete this product?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger w-100">
+            <i class="bi bi-trash me-2"></i>Delete Product
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Right Column: Details -->
+    <div class="col-lg-8">
+      <!-- Basic Info -->
+      <div class="card info-card shadow-sm mb-4">
+        <div class="card-header">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-info-circle me-2" style="color:#6E8B7A;"></i>Basic Information</h6>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="info-label">Name</div>
+              <div class="info-value">{{ product.name }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="info-label">SKU</div>
+              <div class="info-value"><code>{{ product.sku }}</code></div>
+            </div>
+            <div class="col-md-6">
+              <div class="info-label">Barcode</div>
+              <div class="info-value">{{ product.barcode|default:"-" }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="info-label">Category</div>
+              <div class="info-value">{{ product.category }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="info-label">Brand</div>
+              <div class="info-value">{{ product.brand|default:"-" }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="info-label">Supplier</div>
+              <div class="info-value">{{ product.supplier|default:"-" }}</div>
+            </div>
+            <div class="col-12">
+              <div class="info-label">Description</div>
+              <div class="info-value">{{ product.description|default:"No description provided." }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <!-- Pricing Card -->
+        <div class="col-md-6">
+          <div class="card info-card shadow-sm h-100">
+            <div class="card-header">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-tag me-2" style="color:#C08C88;"></i>Pricing</h6>
+            </div>
+            <div class="card-body">
+              <div class="mb-3">
+                <div class="info-label">Purchase Price</div>
+                <div class="info-value">{{ product.purchase_price|floatformat:2 }}</div>
+              </div>
+              <div class="mb-3">
+                <div class="info-label">Selling Price</div>
+                <div class="info-value fw-bold" style="color:#6E8B7A; font-size:1.1rem;">{{ product.selling_price|floatformat:2 }}</div>
+              </div>
+              <div class="mb-3">
+                <div class="info-label">Discount</div>
+                <div class="info-value">{{ product.discount|floatformat:1 }}%</div>
+              </div>
+              <div class="mb-3">
+                <div class="info-label">Tax Rate</div>
+                <div class="info-value">{{ product.tax_rate|floatformat:1 }}%</div>
+              </div>
+              <div>
+                <div class="info-label">Profit per Unit</div>
+                <div class="info-value fw-bold" style="color:#198754;">
+                  {{ profit|floatformat:2 }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stock Card -->
+        <div class="col-md-6">
+          <div class="card info-card shadow-sm h-100">
+            <div class="card-header">
+              <h6 class="mb-0 fw-bold"><i class="bi bi-box me-2" style="color:#198754;"></i>Stock</h6>
+            </div>
+            <div class="card-body">
+              <div class="mb-3">
+                <div class="info-label">Current Stock</div>
+                <div class="info-value fw-bold" style="font-size:1.2rem;">{{ product.stock_quantity }}</div>
+              </div>
+              <div class="mb-3">
+                <div class="info-label">Minimum Stock</div>
+                <div class="info-value">{{ product.minimum_stock }}</div>
+              </div>
+              <div class="mb-3">
+                <div class="info-label">Stock Status</div>
+                <div>
+                  {% if product.stock_quantity == 0 %}
+                  <span class="badge bg-danger">Out of Stock</span>
+                  {% elif product.stock_quantity <= product.minimum_stock %}
+                  <span class="badge bg-warning text-dark">Low Stock</span>
+                  {% else %}
+                  <span class="badge bg-success">In Stock</span>
+                  {% endif %}
+                </div>
+              </div>
+              <div>
+                <div class="info-label">Product Status</div>
+                <div>
+                  {% if product.is_active %}
+                  <span class="badge bg-success">Active</span>
+                  {% else %}
+                  <span class="badge bg-secondary">Inactive</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dates Card -->
+      <div class="card info-card shadow-sm mt-4">
+        <div class="card-header">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-calendar me-2" style="color:#6c757d;"></i>Dates</h6>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="info-label">Created</div>
+              <div class="info-value">{{ product.created_at|date:"M d, Y H:i" }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="info-label">Last Updated</div>
+              <div class="info-value">{{ product.updated_at|date:"M d, Y H:i" }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

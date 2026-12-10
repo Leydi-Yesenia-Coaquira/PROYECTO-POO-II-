@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Adjustment - {{ product.name }}{% endblock %}
+
+{% block content %}
+<style>
+  .page-header { background: linear-gradient(135deg, #6E8B7A 0%, #C08C88 100%); border-radius: 12px; padding: 1.5rem 2rem; color: #fff; margin-bottom: 1.5rem; }
+  .form-card { border: none; border-radius: 12px; }
+  .form-card .card-header { background: #fff; border-bottom: 1px solid #eee; }
+  .form-label { font-weight: 500; font-size: 0.875rem; color: #495057; }
+  .form-control:focus, .form-select:focus { border-color: #6E8B7A; box-shadow: 0 0 0 0.2rem rgba(110,139,122,0.15); }
+  .btn-primary { background-color: #6E8B7A; border-color: #6E8B7A; }
+  .btn-primary:hover { background-color: #52695C; border-color: #52695C; }
+  .invalid-feedback { font-size: 0.8rem; }
+  .stat-card { border: none; border-radius: 12px; border-left: 4px solid #6E8B7A; }
+</style>
+
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <h4 class="mb-0 fw-bold">Stock Adjustment</h4>
+    <a href="{% url 'inventory_list' %}" class="btn btn-light btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Inventory
+    </a>
+  </div>
+
+  <div class="row g-4">
+    <!-- Product Info -->
+    <div class="col-lg-4">
+      <div class="card stat-card shadow-sm mb-4">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-3">
+            <div class="flex-shrink-0 me-3">
+              <div class="bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width:56px;height:56px;">
+                <i class="bi bi-box text-primary fs-4"></i>
+              </div>
+            </div>
+            <div>
+              <h5 class="mb-0 fw-bold">{{ product.name }}</h5>
+              <small class="text-muted">{{ product.sku }}</small>
+            </div>
+          </div>
+          <hr>
+          <div class="row text-center">
+            <div class="col-6">
+              <div class="text-muted small">Current Stock</div>
+              <div class="fw-bold fs-3">{{ product.stock_quantity }}</div>
+            </div>
+            <div class="col-6">
+              <div class="text-muted small">Min Stock</div>
+              <div class="fw-bold fs-3">{{ product.minimum_stock }}</div>
+            </div>
+          </div>
+          <hr>
+          <div class="row text-center">
+            <div class="col-6">
+              <div class="text-muted small">Status</div>
+              {% if product.stock_status == 'out_of_stock' %}
+              <span class="badge bg-danger">Out of Stock</span>
+              {% elif product.stock_status == 'low_stock' %}
+              <span class="badge bg-warning text-dark">Low Stock</span>
+              {% else %}
+              <span class="badge bg-success">In Stock</span>
+              {% endif %}
+            </div>
+            <div class="col-6">
+              <div class="text-muted small">Category</div>
+              <span class="fw-semibold">{{ product.category|default:"-" }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Adjustment Form -->
+    <div class="col-lg-8">
+      <div class="card form-card shadow-sm">
+        <div class="card-header">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-sliders me-2" style="color:#6E8B7A;"></i>Adjust Stock</h6>
+        </div>
+        <div class="card-body">
+          <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+              <i class="bi bi-exclamation-circle me-2"></i>
+              {% for error in form.non_field_errors %}
+              <div>{{ error }}</div>
+              {% endfor %}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endif %}
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="{{ form.adjustment_type.id_for_label }}" class="form-label">Adjustment Type <span class="text-danger">*</span></label>
+                {{ form.adjustment_type }}
+                {% if form.adjustment_type.errors %}
+                <div class="invalid-feedback d-block">{{ form.adjustment_type.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-md-6">
+                <label for="{{ form.quantity.id_for_label }}" class="form-label">Quantity <span class="text-danger">*</span></label>
+                {{ form.quantity }}
+                {% if form.quantity.errors %}
+                <div class="invalid-feedback d-block">{{ form.quantity.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-12">
+                <label for="{{ form.reason.id_for_label }}" class="form-label">Reason <span class="text-danger">*</span></label>
+                {{ form.reason }}
+                {% if form.reason.errors %}
+                <div class="invalid-feedback d-block">{{ form.reason.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <hr>
+
+            <div class="d-flex justify-content-end gap-2">
+              <a href="{% url 'inventory_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-x-lg me-1"></i> Cancel
+              </a>
+              <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-lg me-1"></i> Save Adjustment
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

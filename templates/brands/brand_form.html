@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Edit Brand{% else %}Add Brand{% endif %}{% endblock %}
+
+{% block content %}
+<style>
+  .page-header { background: linear-gradient(135deg, #6E8B7A 0%, #C08C88 100%); border-radius: 12px; padding: 1.5rem 2rem; color: #fff; margin-bottom: 1.5rem; }
+  .form-card { border: none; border-radius: 12px; }
+  .form-card .card-header { background: #fff; border-bottom: 1px solid #eee; }
+  .form-label { font-weight: 500; font-size: 0.875rem; color: #495057; }
+  .form-control:focus, .form-select:focus { border-color: #6E8B7A; box-shadow: 0 0 0 0.2rem rgba(110,139,122,0.15); }
+  .btn-primary { background-color: #6E8B7A; border-color: #6E8B7A; }
+  .btn-primary:hover { background-color: #52695C; border-color: #52695C; }
+</style>
+
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <h4 class="mb-0 fw-bold">{% if form.instance.pk %}Edit Brand{% else %}Add Brand{% endif %}</h4>
+    <a href="{% url 'brand_list' %}" class="btn btn-light btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Brands
+    </a>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card form-card shadow-sm">
+        <div class="card-header">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-tag me-2" style="color:#C08C88;"></i>Brand Details</h6>
+        </div>
+        <div class="card-body">
+          <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+              <i class="bi bi-exclamation-circle me-2"></i>
+              {% for error in form.non_field_errors %}
+              <div>{{ error }}</div>
+              {% endfor %}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+              <label for="{{ form.name.id_for_label }}" class="form-label">Brand Name <span class="text-danger">*</span></label>
+              {{ form.name }}
+              {% if form.name.errors %}
+              <div class="invalid-feedback d-block">{{ form.name.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="mb-3">
+              <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+              {{ form.description }}
+              {% if form.description.errors %}
+              <div class="invalid-feedback d-block">{{ form.description.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="mb-4">
+              <div class="form-check form-switch">
+                {{ form.is_active }}
+                <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Active</label>
+              </div>
+              {% if form.is_active.errors %}
+              <div class="invalid-feedback d-block">{{ form.is_active.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-lg me-2"></i>{% if form.instance.pk %}Update Brand{% else %}Create Brand{% endif %}
+              </button>
+              <a href="{% url 'brand_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-x-lg me-2"></i>Cancel
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

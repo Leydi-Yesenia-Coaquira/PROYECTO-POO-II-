@@ -1,0 +1,227 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}POS System{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{% static 'css/style.css' %}?v=floral-2026" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="sidebar-overlay" onclick="toggleMobileSidebar()"></div>
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon"><i class="bi bi-flower1"></i></div>
+            <span class="logo-text">{% if store_settings %}{{ store_settings.store_name }}{% else %}Florería MYPE{% endif %}</span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section">Principal</div>
+
+            <a href="{% url 'home' %}" class="nav-item {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-speedometer2"></i></span>
+                <span class="nav-text">Panel General</span>
+            </a>
+
+            <a href="{% url 'pos' %}" class="nav-item {% if request.resolver_match.url_name == 'pos' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-flower1"></i></span>
+                <span class="nav-text">Punto de Venta</span>
+            </a>
+
+            <div class="nav-section">Florería y Catálogo</div>
+
+            <a href="{% url 'product_list' %}" class="nav-item {% if request.resolver_match.url_name == 'product_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-flower2"></i></span>
+                <span class="nav-text">Catálogo Floral</span>
+            </a>
+
+            <a href="{% url 'category_list' %}" class="nav-item {% if request.resolver_match.url_name == 'category_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-tags"></i></span>
+                <span class="nav-text">Categorías</span>
+            </a>
+
+            <a href="{% url 'brand_list' %}" class="nav-item {% if request.resolver_match.url_name == 'brand_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-bookmark"></i></span>
+                <span class="nav-text">Colecciones</span>
+            </a>
+
+            <a href="{% url 'customer_list' %}" class="nav-item {% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-people"></i></span>
+                <span class="nav-text">Clientes</span>
+            </a>
+
+            <a href="{% url 'supplier_list' %}" class="nav-item {% if request.resolver_match.url_name == 'supplier_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-truck"></i></span>
+                <span class="nav-text">Viveros / Proveedores</span>
+            </a>
+
+            {% if user.has_inventory_access %}
+            <a href="{% url 'inventory_list' %}" class="nav-item {% if request.resolver_match.url_name == 'inventory_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-droplet"></i></span>
+                <span class="nav-text">Inventario</span>
+            </a>
+            {% endif %}
+
+            <div class="nav-section">Operaciones</div>
+
+            <a href="{% url 'sale_list' %}" class="nav-item {% if request.resolver_match.url_name == 'sale_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-receipt"></i></span>
+                <span class="nav-text">Ventas y Pedidos</span>
+            </a>
+
+            {% if user.has_purchase_access %}
+            <a href="{% url 'purchase_list' %}" class="nav-item {% if request.resolver_match.url_name == 'purchase_list' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-cart-plus"></i></span>
+                <span class="nav-text">Compras</span>
+            </a>
+            {% endif %}
+
+            {% if user.has_reports_access %}
+            <a href="{% url 'sales_report' %}" class="nav-item {% if 'report' in request.resolver_match.url_name %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-graph-up"></i></span>
+                <span class="nav-text">Reportes</span>
+            </a>
+            {% endif %}
+
+            <div class="nav-section">Administración</div>
+
+            {% if user.has_user_management_access %}
+            <a href="{% url 'user_list' %}" class="nav-item {% if request.resolver_match.url_name == 'user_list' or request.resolver_match.url_name == 'user_create' or request.resolver_match.url_name == 'user_edit' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-person-gear"></i></span>
+                <span class="nav-text">Usuarios</span>
+            </a>
+            {% endif %}
+
+            {% if user.has_settings_access %}
+            <a href="{% url 'settings' %}" class="nav-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-gear"></i></span>
+                <span class="nav-text">Configuración</span>
+            </a>
+            <a href="{% url 'audit_log' %}" class="nav-item {% if request.resolver_match.url_name == 'audit_log' %}active{% endif %}">
+                <span class="nav-icon"><i class="bi bi-shield-check"></i></span>
+                <span class="nav-text">Auditoría</span>
+            </a>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-user">
+            <div class="user-avatar">
+                {% if user.avatar %}
+                    <img src="{{ user.avatar.url }}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
+                {% else %}
+                    {{ user.first_name.0|default:user.username.0|upper }}
+                {% endif %}
+            </div>
+            <div class="user-info">
+                <div class="user-name">{{ user.get_full_name|default:user.username }}</div>
+                <div class="user-role">{{ user.get_role_display }}</div>
+            </div>
+        </div>
+    </aside>
+
+    <div class="main-content">
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <button class="navbar-toggle" onclick="toggleMobileSidebar()" aria-label="Toggle sidebar">
+                    <i class="bi bi-list"></i>
+                </button>
+            </div>
+
+            <div class="navbar-search">
+                <i class="bi bi-search search-icon"></i>
+                <input type="text" placeholder="Buscar en la florería..." aria-label="Buscar">
+                <span class="search-shortcut">Ctrl+/</span>
+            </div>
+
+            <div class="navbar-actions">
+                <button class="navbar-action-btn" onclick="toggleDarkMode()" title="Toggle dark mode (Ctrl+Shift+L)">
+                    <i class="bi bi-moon-fill theme-toggle-icon"></i>
+                </button>
+
+                <div class="dropdown">
+                    <div class="navbar-user" data-bs-toggle="dropdown" aria-expanded="false">
+                        <div class="avatar">
+                            {% if user.avatar %}
+                                <img src="{{ user.avatar.url }}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
+                            {% else %}
+                                {{ user.first_name.0|default:user.username.0|upper }}
+                            {% endif %}
+                        </div>
+                        <div>
+                            <div class="user-name">{{ user.get_full_name|default:user.username }}</div>
+                            <div class="user-role">{{ user.get_role_display }}</div>
+                        </div>
+                    </div>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="bi bi-person me-2"></i>Mi Perfil</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-2"></i>Cerrar Sesión</a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <div class="content-wrapper">
+            <div id="breadcrumb">
+                {% block breadcrumb %}{% endblock %}
+            </div>
+
+            {% if messages %}
+            <div id="messages-toast-container" style="margin-bottom:16px;">
+                {% for message in messages %}
+                <div class="toast show align-items-center border-0" role="alert" style="min-width:320px;max-width:100%;border-radius:var(--border-radius);box-shadow:var(--shadow-sm);margin-bottom:8px;
+                    {% if message.tags == 'success' %}border-left:4px solid #28a745;
+                    {% elif message.tags == 'error' %}border-left:4px solid #dc3545;
+                    {% elif message.tags == 'warning' %}border-left:4px solid #ffc107;
+                    {% else %}border-left:4px solid #17a2b8;{% endif %}">
+                    <div class="d-flex">
+                        <div class="toast-body">
+                            {% if message.tags == 'success' %}<i class="bi bi-check-circle-fill me-2" style="color:#28a745;"></i>
+                            {% elif message.tags == 'error' %}<i class="bi bi-x-circle-fill me-2" style="color:#dc3545;"></i>
+                            {% elif message.tags == 'warning' %}<i class="bi bi-exclamation-triangle-fill me-2" style="color:#ffc107;"></i>
+                            {% else %}<i class="bi bi-info-circle-fill me-2" style="color:#17a2b8;"></i>{% endif %}
+                            {{ message }}
+                        </div>
+                        <button type="button" class="btn-close btn-close-sm me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <div id="loading-overlay" class="spinner-overlay" style="display:none;">
+        <div class="spinner"></div>
+        <span class="spinner-text">Loading...</span>
+    </div>
+
+    <div id="confirm-modal-container"></div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'js/app.js' %}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('.toast.show').forEach(function(toastEl) {
+                setTimeout(function() {
+                    toastEl.classList.remove('show');
+                    toastEl.style.display = 'none';
+                }, 5000);
+            });
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

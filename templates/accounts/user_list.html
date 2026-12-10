@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}User Management - POS System{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}">Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page">User Management</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="bi bi-person-gear me-2 text-primary"></i>User Management</h2>
+    <a href="{% url 'user_create' %}" class="btn btn-primary">
+        <i class="bi bi-plus-lg me-1"></i> Add User
+    </a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="q" class="form-label">Search</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" id="q" class="form-control" placeholder="Search by name, username, or email..." value="{{ query }}">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label for="role" class="form-label">Role</label>
+                <select name="role" id="role" class="form-select">
+                    <option value="">All Roles</option>
+                    <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Admin</option>
+                    <option value="manager" {% if role_filter == 'manager' %}selected{% endif %}>Manager</option>
+                    <option value="cashier" {% if role_filter == 'cashier' %}selected{% endif %}>Cashier</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="status" class="form-label">Status</label>
+                <select name="status" id="status" class="form-select">
+                    <option value="">All Status</option>
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        {% if users %}
+        <div class="table-responsive">
+            <table class="table table-hover" id="users-table">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div style="width:32px;height:32px;border-radius:50%;background:var(--gradient);display:flex;align-items:center;justify-content:center;color:#fff;font-size:0.75rem;font-weight:600;flex-shrink:0;">
+                                    {% if u.avatar %}
+                                        <img src="{{ u.avatar.url }}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
+                                    {% else %}
+                                        {{ u.first_name.0|default:u.username.0|upper }}
+                                    {% endif %}
+                                </div>
+                                <span class="fw-500">{{ u.username }}</span>
+                            </div>
+                        </td>
+                        <td>{{ u.get_full_name|default:"-" }}</td>
+                        <td>{{ u.email|default:"-" }}</td>
+                        <td>
+                            {% if u.role == 'admin' %}
+                                <span class="badge" style="background:rgba(192,140,136,0.12);color:#C08C88;border:1px solid rgba(192,140,136,0.2);">{{ u.get_role_display }}</span>
+                            {% elif u.role == 'manager' %}
+                                <span class="badge" style="background:rgba(110,139,122,0.12);color:#6E8B7A;border:1px solid rgba(110,139,122,0.2);">{{ u.get_role_display }}</span>
+                            {% else %}
+                                <span class="badge" style="background:rgba(40,167,69,0.12);color:#28a745;border:1px solid rgba(40,167,69,0.2);">{{ u.get_role_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if u.is_active_staff %}
+                                <span class="badge badge-stock-in">Active</span>
+                            {% else %}
+                                <span class="badge badge-stock-out">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="d-flex gap-1 justify-content-end">
+                                <a href="{% url 'user_edit' u.pk %}" class="btn btn-sm btn-outline-primary" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                {% if u != request.user %}
+                                <button class="btn btn-sm btn-outline-danger" title="Delete"
+                                        onclick="confirmDelete('{{ u.username }}', '{% url 'user_delete' u.pk %}', function(){ location.reload(); })">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if users.has_other_pages %}
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <div style="font-size:0.875rem;color:var(--text-secondary);">
+                Showing {{ users.start_index }}-{{ users.end_index }} of {{ users.paginator.count }} users
+            </div>
+            <nav aria-label="User pagination">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if users.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ users.previous_page_number }}&q={{ query }}&role={{ role_filter }}&status={{ status_filter }}">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link"><i class="bi bi-chevron-left"></i></span>
+                    </li>
+                    {% endif %}
+
+                    {% for num in users.paginator.page_range %}
+                        {% if users.number == num %}
+                        <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                        {% elif num > users.number|add:'-3' and num < users.number|add:'3' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ num }}&q={{ query }}&role={{ role_filter }}&status={{ status_filter }}">{{ num }}</a>
+                        </li>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if users.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ users.next_page_number }}&q={{ query }}&role={{ role_filter }}&status={{ status_filter }}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link"><i class="bi bi-chevron-right"></i></span>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-person-gear"></i></div>
+            <h3>No Users Found</h3>
+            {% if query or role_filter or status_filter %}
+                <p>No users match your current filters. Try adjusting your search criteria.</p>
+                <a href="{% url 'user_list' %}" class="btn btn-outline-primary mt-2">
+                    <i class="bi bi-x-lg me-1"></i> Clear Filters
+                </a>
+            {% else %}
+                <p>Get started by adding your first user.</p>
+                <a href="{% url 'user_create' %}" class="btn btn-primary mt-2">
+                    <i class="bi bi-plus-lg me-1"></i> Add User
+                </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

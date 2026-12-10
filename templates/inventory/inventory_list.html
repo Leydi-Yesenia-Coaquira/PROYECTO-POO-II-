@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Management{% endblock %}
+
+{% block content %}
+<style>
+  .page-header { background: linear-gradient(135deg, #6E8B7A 0%, #C08C88 100%); border-radius: 12px; padding: 1.5rem 2rem; color: #fff; margin-bottom: 1.5rem; }
+  .filter-card { border: none; border-radius: 12px; }
+  .table-card { border: none; border-radius: 12px; }
+  .table th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; border-bottom-width: 1px; }
+  .btn-primary { background-color: #6E8B7A; border-color: #6E8B7A; }
+  .btn-primary:hover { background-color: #52695C; border-color: #52695C; }
+</style>
+
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <h4 class="mb-0 fw-bold">Inventory Management</h4>
+  </div>
+
+  <!-- Filters -->
+  <div class="card filter-card shadow-sm mb-4">
+    <div class="card-body">
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label small text-muted">Search</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Search products..." value="{{ query|default:'' }}">
+          </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label small text-muted">Category</label>
+          <select name="category" class="form-select">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"d" %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label small text-muted">Stock Status</label>
+          <select name="stock_status" class="form-select">
+            <option value="">All Status</option>
+            <option value="in_stock" {% if selected_stock_status == "in_stock" %}selected{% endif %}>In Stock</option>
+            <option value="low_stock" {% if selected_stock_status == "low_stock" %}selected{% endif %}>Low Stock</option>
+            <option value="out_of_stock" {% if selected_stock_status == "out_of_stock" %}selected{% endif %}>Out of Stock</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-funnel me-1"></i> Filter
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Inventory Table -->
+  <div class="card table-card shadow-sm">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU</th>
+              <th>Category</th>
+              <th>Current Stock</th>
+              <th>Min Stock</th>
+              <th>Purchase Price</th>
+              <th>Selling Price</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in page_obj %}
+            <tr>
+              <td class="fw-semibold">{{ product.name }}</td>
+              <td><code>{{ product.sku }}</code></td>
+              <td>{{ product.category|default:"-" }}</td>
+              <td class="fw-semibold">{{ product.stock_quantity }}</td>
+              <td>{{ product.minimum_stock }}</td>
+              <td>{{ product.purchase_price|floatformat:2 }}</td>
+              <td class="fw-semibold">{{ product.selling_price|floatformat:2 }}</td>
+              <td>
+                {% if product.stock_status == 'out_of_stock' %}
+                <span class="badge bg-danger">Out of Stock</span>
+                {% elif product.stock_status == 'low_stock' %}
+                <span class="badge bg-warning text-dark">Low Stock</span>
+                {% else %}
+                <span class="badge bg-success">In Stock</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a href="{% url 'stock_adjustment' product.pk %}" class="btn btn-outline-primary btn-sm" title="Adjust Stock">
+                  <i class="bi bi-sliders"></i> Adjust
+                </a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="9" class="text-center py-5">
+                <div class="text-muted">
+                  <i class="bi bi-box-seam display-4 d-block mb-2"></i>
+                  <p class="mb-2">No products found in inventory.</p>
+                  <a href="{% url 'product_list' %}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i> Add Products
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center">
+      <small class="text-muted">Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</small>
+      <nav>
+        <ul class="pagination pagination-sm mb-0">
+          {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_stock_status %}&stock_status={{ selected_stock_status }}{% endif %}">
+              <i class="bi bi-chevron-left"></i>
+            </a>
+          </li>
+          {% endif %}
+          {% for num in page_obj.paginator.page_range %}
+          <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+            <a class="page-link" href="?page={{ num }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_stock_status %}&stock_status={{ selected_stock_status }}{% endif %}">{{ num }}</a>
+          </li>
+          {% endfor %}
+          {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_stock_status %}&stock_status={{ selected_stock_status }}{% endif %}">
+              <i class="bi bi-chevron-right"></i>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

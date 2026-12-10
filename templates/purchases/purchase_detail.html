@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Purchase {{ purchase.purchase_number }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="mb-1"><i class="bi bi-cart-plus me-2" style="color:#C08C88;"></i>{{ purchase.purchase_number }}</h4>
+        <a href="{% url 'purchase_list' %}" class="text-decoration-none small"><i class="bi bi-arrow-left me-1"></i>Back to Purchases</a>
+    </div>
+    <div class="d-flex gap-2">
+        {% if purchase.status != 'cancelled' %}
+        <button class="btn btn-outline-danger" onclick="cancelPurchase()"><i class="bi bi-x-circle me-1"></i>Cancel Purchase</button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>Purchase Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Purchase #</small>
+                        <strong style="color:#C08C88;">{{ purchase.purchase_number }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Date</small>
+                        <strong>{{ purchase.purchase_date|date:"M d, Y" }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Supplier</small>
+                        <strong>{{ purchase.supplier.name|default:"N/A" }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Created By</small>
+                        <strong>{{ purchase.created_by.get_full_name|default:purchase.created_by.username }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Payment Status</small>
+                        {% if purchase.payment_status == 'paid' %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Paid</span>
+                        {% elif purchase.payment_status == 'unpaid' %}
+                        <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Unpaid</span>
+                        {% elif purchase.payment_status == 'partial' %}
+                        <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Partial</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Status</small>
+                        {% if purchase.status == 'completed' %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Completed</span>
+                        {% elif purchase.status == 'cancelled' %}
+                        <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Cancelled</span>
+                        {% elif purchase.status == 'pending' %}
+                        <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Pending</span>
+                        {% endif %}
+                    </div>
+                    {% if purchase.notes %}
+                    <div class="col-12">
+                        <small class="text-muted d-block">Notes</small>
+                        <span>{{ purchase.notes }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-box me-2"></i>Purchase Items</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Unit Price</th>
+                                <th class="text-end">Discount</th>
+                                <th class="text-end">Tax</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td class="fw-semibold">{{ item.product.name }}</td>
+                                <td class="text-center">{{ item.quantity }}</td>
+                                <td class="text-end">{{ item.unit_price|floatformat:2 }}</td>
+                                <td class="text-end">{{ item.discount }}%</td>
+                                <td class="text-end">{{ item.tax_rate }}%</td>
+                                <td class="text-end fw-bold">{{ item.total|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-calculator me-2"></i>Totals</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Subtotal</span>
+                    <strong>{{ purchase.subtotal|floatformat:2 }}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Discount</span>
+                    <strong class="text-danger">-{{ purchase.discount_amount|floatformat:2 }}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-3">
+                    <span class="text-muted">Tax</span>
+                    <strong>{{ purchase.tax_amount|floatformat:2 }}</strong>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <span class="fs-6 fw-bold">Grand Total</span>
+                    <span class="fs-5 fw-bold" style="color:#C08C88;">{{ purchase.grand_total|floatformat:2 }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function cancelPurchase() {
+    if (!confirm('Are you sure you want to cancel this purchase? Stock will be reduced and this cannot be undone.')) return;
+    fetch('{% url "purchase_cancel" purchase.pk %}', {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || 'Failed to cancel purchase.');
+        }
+    })
+    .catch(() => alert('An error occurred.'));
+}
+</script>
+{% endblock %}

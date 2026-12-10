@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Purchases{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-cart-plus me-2" style="color:#C08C88;"></i>Purchases</h4>
+    <a href="{% url 'purchase_create' %}" class="btn" style="background:#C08C88;color:#fff;"><i class="bi bi-plus-lg me-1"></i>New Purchase</a>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small text-muted">Search</label>
+                <input type="text" name="q" class="form-control" placeholder="Search purchase #" value="{{ query }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                    <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+                    <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i>Filter</button>
+                <a href="{% url 'purchase_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        {% if purchases %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Purchase #</th>
+                        <th>Supplier</th>
+                        <th>Date</th>
+                        <th class="text-center">Items</th>
+                        <th class="text-end">Grand Total</th>
+                        <th>Payment Status</th>
+                        <th>Status</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for purchase in purchases %}
+                    <tr>
+                        <td><span class="fw-semibold" style="color:#C08C88;">{{ purchase.purchase_number }}</span></td>
+                        <td>{{ purchase.supplier.name|default:"N/A" }}</td>
+                        <td>{{ purchase.purchase_date|date:"M d, Y" }}</td>
+                        <td class="text-center">{{ purchase.items.count }}</td>
+                        <td class="text-end fw-bold">{{ purchase.grand_total|floatformat:2 }}</td>
+                        <td>
+                            {% if purchase.payment_status == 'paid' %}
+                            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Paid</span>
+                            {% elif purchase.payment_status == 'unpaid' %}
+                            <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Unpaid</span>
+                            {% elif purchase.payment_status == 'partial' %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Partial</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if purchase.status == 'completed' %}
+                            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Completed</span>
+                            {% elif purchase.status == 'cancelled' %}
+                            <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Cancelled</span>
+                            {% elif purchase.status == 'pending' %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Pending</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'purchase_detail' purchase.pk %}" class="btn btn-outline-primary" title="View"><i class="bi bi-eye"></i></a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if purchases.has_other_pages %}
+        <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top">
+            <small class="text-muted">Page {{ purchases.number }} of {{ purchases.paginator.num_pages }}</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if purchases.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ purchases.previous_page_number }}&q={{ query }}&status={{ status_filter }}"><i class="bi bi-chevron-left"></i></a></li>
+                    {% endif %}
+                    {% for num in purchases.paginator.page_range %}
+                    <li class="page-item {% if purchases.number == num %}active{% endif %}">
+                        <a class="page-link" href="?page={{ num }}&q={{ query }}&status={{ status_filter }}">{{ num }}</a>
+                    </li>
+                    {% endfor %}
+                    {% if purchases.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ purchases.next_page_number }}&q={{ query }}&status={{ status_filter }}"><i class="bi bi-chevron-right"></i></a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-cart-plus display-1 text-muted"></i>
+            <h5 class="mt-3 text-muted">No purchases found</h5>
+            <p class="text-muted">No purchases match your filter criteria, or no purchases have been recorded yet.</p>
+            <a href="{% url 'purchase_create' %}" class="btn mt-2" style="background:#C08C88;color:#fff;"><i class="bi bi-plus-lg me-1"></i>Create First Purchase</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

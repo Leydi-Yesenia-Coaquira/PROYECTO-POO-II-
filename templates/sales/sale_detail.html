@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Sale {{ sale.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="mb-1"><i class="bi bi-receipt me-2" style="color:#6E8B7A;"></i>{{ sale.invoice_number }}</h4>
+        <a href="{% url 'sale_list' %}" class="text-decoration-none small"><i class="bi bi-arrow-left me-1"></i>Back to Sales</a>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'sale_pdf' sale.pk %}" class="btn btn-outline-primary" target="_blank"><i class="bi bi-file-earmark-pdf me-1"></i>Comprobante PDF</a>
+        <a href="{% url 'sale_receipt' sale.pk %}" class="btn btn-outline-secondary" target="_blank"><i class="bi bi-printer me-1"></i>Print Receipt</a>
+        {% if sale.status == 'pending' %}
+        <button class="btn btn-outline-success" onclick="confirmSale()"><i class="bi bi-check-circle me-1"></i>Confirmar Pedido</button>
+        {% endif %}
+        {% if sale.status != 'cancelled' %}
+        <button class="btn btn-outline-danger" onclick="cancelSale()"><i class="bi bi-x-circle me-1"></i>Cancel Sale</button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>Invoice Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Invoice #</small>
+                        <strong style="color:#6E8B7A;">{{ sale.invoice_number }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Date</small>
+                        <strong>{{ sale.created_at|date:"M d, Y H:i" }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Cashier</small>
+                        <strong>{{ sale.cashier.get_full_name|default:sale.cashier.username }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Customer</small>
+                        <strong>{{ sale.customer.full_name|default:"Walk-in" }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Tipo / Estrategia</small>
+                        <span class="badge bg-info text-dark">{{ sale.get_receipt_type_display }}</span>
+                        <span class="badge bg-light text-dark">{{ sale.discount_strategy }}</span>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Status</small>
+                        {% if sale.status == 'completed' %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Completed</span>
+                        {% elif sale.status == 'cancelled' %}
+                        <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Cancelled</span>
+                        {% elif sale.status == 'pending' %}
+                        <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Pending</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ sale.get_status_display }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-box me-2"></i>Sale Items</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Unit Price</th>
+                                <th class="text-end">Discount</th>
+                                <th class="text-end">Tax</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td class="fw-semibold">{{ item.product.name }}</td>
+                                <td class="text-center">{{ item.quantity }}</td>
+                                <td class="text-end">{{ item.unit_price|floatformat:2 }}</td>
+                                <td class="text-end">{{ item.discount }}%</td>
+                                <td class="text-end">{{ item.tax_rate }}%</td>
+                                <td class="text-end fw-bold">{{ item.total|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-calculator me-2"></i>Totals</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Subtotal</span>
+                    <strong>{{ sale.subtotal|floatformat:2 }}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Discount</span>
+                    <strong class="text-danger">-{{ sale.discount_amount|floatformat:2 }}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Tax</span>
+                    <strong>{{ sale.tax_amount|floatformat:2 }}</strong>
+                </div>
+                {% if sale.packaging_fee > 0 %}
+                <div class="d-flex justify-content-between mb-3">
+                    <span class="text-muted">Empaque Regalo</span>
+                    <strong>{{ sale.packaging_fee|floatformat:2 }}</strong>
+                </div>
+                {% endif %}
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <span class="fs-6 fw-bold">Grand Total</span>
+                    <span class="fs-5 fw-bold" style="color:#6E8B7A;">{{ sale.grand_total|floatformat:2 }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0"><i class="bi bi-credit-card me-2"></i>Payment Info</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Method</span>
+                    <span class="badge bg-light text-dark">{{ sale.get_payment_method_display }}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Amount Received</span>
+                    <strong>{{ sale.amount_received|floatformat:2 }}</strong>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">Change</span>
+                    <strong style="color:#28a745;">{{ sale.change_amount|floatformat:2 }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function cancelSale() {
+    if (!confirm('Are you sure you want to cancel this sale? This action will restore stock and cannot be undone.')) return;
+    fetch('{% url "sale_cancel" sale.pk %}', {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || 'Failed to cancel sale.');
+        }
+    })
+    .catch(() => alert('An error occurred.'));
+}
+
+function confirmSale() {
+    if (!confirm('¿Confirmar este pedido pendiente como venta completada?')) return;
+    fetch('{% url "sale_confirm" sale.pk %}', {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || 'No se pudo confirmar el pedido.');
+        }
+    })
+    .catch(() => alert('Error al confirmar pedido.'));
+}
+</script>
+{% endblock %}

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}{{ customer.full_name }} - Customer Detail{% endblock %}
+
+{% block content %}
+<style>
+  .page-header { background: linear-gradient(135deg, #6E8B7A 0%, #C08C88 100%); border-radius: 12px; padding: 1.5rem 2rem; color: #fff; margin-bottom: 1.5rem; }
+  .info-card { border: none; border-radius: 12px; }
+  .table-card { border: none; border-radius: 12px; }
+  .table th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; border-bottom-width: 1px; }
+  .stat-card { border: none; border-radius: 12px; border-left: 4px solid #6E8B7A; }
+  .stat-card.purple { border-left-color: #C08C88; }
+  .btn-primary { background-color: #6E8B7A; border-color: #6E8B7A; }
+  .btn-primary:hover { background-color: #52695C; border-color: #52695C; }
+</style>
+
+<div class="container-fluid">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <h4 class="mb-0 fw-bold">{{ customer.full_name }}</h4>
+    <div>
+      <a href="{% url 'customer_edit' customer.pk %}" class="btn btn-light btn-sm me-2">
+        <i class="bi bi-pencil me-1"></i> Edit
+      </a>
+      <a href="{% url 'customer_list' %}" class="btn btn-light btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back
+      </a>
+    </div>
+  </div>
+
+  <!-- Stats Row -->
+  <div class="row g-4 mb-4">
+    <div class="col-md-4">
+      <div class="card stat-card shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-shrink-0 me-3">
+              <div class="bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;">
+                <i class="bi bi-receipt text-primary"></i>
+              </div>
+            </div>
+            <div>
+              <div class="text-muted small">Total Purchases</div>
+              <div class="fw-bold fs-4">{{ customer.total_purchases }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card stat-card purple shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-shrink-0 me-3">
+              <div class="bg-purple bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;background-color:rgba(192,140,136,0.1) !important;">
+                <i class="bi bi-currency-dollar" style="color:#C08C88;"></i>
+              </div>
+            </div>
+            <div>
+              <div class="text-muted small">Total Spending</div>
+              <div class="fw-bold fs-4">{{ customer.total_spending|floatformat:2 }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card stat-card shadow-sm">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-shrink-0 me-3">
+              <div class="bg-success bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;">
+                <i class="bi bi-check-circle text-success"></i>
+              </div>
+            </div>
+            <div>
+              <div class="text-muted small">Status</div>
+              <div class="fw-bold fs-4">
+                {% if customer.is_active %}
+                <span class="badge bg-success">Active</span>
+                {% else %}
+                <span class="badge bg-secondary">Inactive</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Customer Info -->
+    <div class="col-lg-5">
+      <div class="card info-card shadow-sm">
+        <div class="card-header">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-person me-2" style="color:#6E8B7A;"></i>Customer Information</h6>
+        </div>
+        <div class="card-body">
+          <table class="table table-borderless mb-0">
+            <tr>
+              <td class="text-muted" style="width:140px;">Full Name</td>
+              <td class="fw-semibold">{{ customer.full_name }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Phone</td>
+              <td>{{ customer.phone|default:"-" }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Email</td>
+              <td>{{ customer.email|default:"-" }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">City</td>
+              <td>{{ customer.city|default:"-" }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Address</td>
+              <td>{{ customer.address|default:"-"|linebreaksbr }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Notes</td>
+              <td>{{ customer.notes|default:"-"|linebreaksbr }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Created</td>
+              <td>{{ customer.created_at|date:"M d, Y H:i" }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Updated</td>
+              <td>{{ customer.updated_at|date:"M d, Y H:i" }}</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Purchase History -->
+    <div class="col-lg-7">
+      <div class="card table-card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-receipt me-2" style="color:#C08C88;"></i>Purchase History</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Date</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for sale in sales %}
+                <tr>
+                  <td class="fw-semibold">{{ sale.invoice_number }}</td>
+                  <td>{{ sale.created_at|date:"M d, Y" }}</td>
+                  <td class="fw-semibold">{{ sale.grand_total|floatformat:2 }}</td>
+                  <td>
+                    {% if sale.status == 'completed' %}
+                    <span class="badge bg-success">Completed</span>
+                    {% elif sale.status == 'pending' %}
+                    <span class="badge bg-warning text-dark">Pending</span>
+                    {% elif sale.status == 'cancelled' %}
+                    <span class="badge bg-danger">Cancelled</span>
+                    {% else %}
+                    <span class="badge bg-secondary">{{ sale.get_status_display }}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="4" class="text-center py-4">
+                    <div class="text-muted">
+                      <i class="bi bi-inbox display-6 d-block mb-2"></i>
+                      <p class="mb-0">No purchases yet.</p>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

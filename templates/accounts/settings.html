@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% load static l10n %}
+
+{% block title %}Store Settings - POS System{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}">Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Store Settings</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="bi bi-gear me-2 text-primary"></i>Store Settings</h2>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-shop me-2"></i>General Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label for="store_name" class="form-label">Store Name <span class="text-danger">*</span></label>
+                            <input type="text" name="store_name" id="store_name" class="form-control" value="{{ store_settings.store_name }}" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="store_logo" class="form-label">Store Logo</label>
+                            <input type="file" name="store_logo" id="store_logo" class="form-control" accept="image/*">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="address" class="form-label">Address</label>
+                        <textarea name="address" id="address" class="form-control" rows="2">{{ store_settings.address }}</textarea>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="phone" class="form-label">Phone Number</label>
+                            <input type="text" name="phone" id="phone" class="form-control" value="{{ store_settings.phone }}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="email" class="form-label">Email Address</label>
+                            <input type="email" name="email" id="email" class="form-control" value="{{ store_settings.email }}">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-calculator me-2"></i>Financial Settings</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="currency" class="form-label">Currency</label>
+                            <input type="text" name="currency" id="currency" class="form-control" value="{{ store_settings.currency }}" placeholder="LKR">
+                            <div class="form-text">Currency code (e.g., LKR, USD, EUR)</div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="tax_rate" class="form-label">Tax Rate (%)</label>
+                            <input type="number" name="tax_rate" id="tax_rate" class="form-control" value="{{ store_settings.tax_rate|unlocalize }}" step="0.01" min="0" max="100">
+                            <div class="form-text">Applied to sales as default tax</div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="invoice_prefix" class="form-label">Invoice Prefix</label>
+                            <input type="text" name="invoice_prefix" id="invoice_prefix" class="form-control" value="{{ store_settings.invoice_prefix }}" placeholder="INV">
+                            <div class="form-text">Prefix for invoice numbers</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-receipt me-2"></i>Receipt Settings</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="receipt_footer" class="form-label">Receipt Footer Text</label>
+                        <textarea name="receipt_footer" id="receipt_footer" class="form-control" rows="3">{{ store_settings.receipt_footer }}</textarea>
+                        <div class="form-text">This text will appear at the bottom of receipts</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{% url 'home' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1"></i> Save Settings
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-image me-1"></i> Current Logo</h6>
+            </div>
+            <div class="card-body text-center">
+                {% if store_settings.store_logo %}
+                    <img src="{{ store_settings.store_logo.url }}" alt="Store Logo" style="max-width:200px;max-height:120px;object-fit:contain;border-radius:8px;">
+                {% else %}
+                    <div style="width:200px;height:120px;background:var(--body-bg);border:2px dashed var(--border-color);border-radius:8px;display:flex;align-items:center;justify-content:center;margin:0 auto;">
+                        <div style="text-align:center;color:var(--text-muted);">
+                            <i class="bi bi-image" style="font-size:2rem;display:block;margin-bottom:4px;"></i>
+                            <span style="font-size:0.8125rem;">No logo uploaded</span>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-info-circle me-1"></i> Help</h6>
+            </div>
+            <div class="card-body" style="font-size:0.875rem;color:var(--text-secondary);">
+                <p class="mb-2"><strong>Store Name:</strong> Displayed on receipts and invoices.</p>
+                <p class="mb-2"><strong>Logo:</strong> Appears on printed receipts. Recommended size: 300x100px.</p>
+                <p class="mb-2"><strong>Tax Rate:</strong> Default tax percentage applied to new sales.</p>
+                <p class="mb-0"><strong>Invoice Prefix:</strong> Added before invoice numbers (e.g., INV-0001).</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
