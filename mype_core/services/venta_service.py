@@ -141,6 +141,8 @@ class VentaService:
                 {
                     'producto_id': l.producto.id,
                     'nombre': l.producto.nombre,
+                    'sku': l.producto.sku,
+                    'costo_unitario': l.producto.costo_unitario,
                     'cantidad': l.cantidad,
                     'precio_unitario': l.producto.precio_venta,
                     'descuento_pct': l.descuento_linea_pct,

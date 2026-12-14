@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Purchases{% endblock %}
 
@@ -56,7 +57,7 @@
                         <td>{{ purchase.supplier.name|default:"N/A" }}</td>
                         <td>{{ purchase.purchase_date|date:"M d, Y" }}</td>
                         <td class="text-center">{{ purchase.items.count }}</td>
-                        <td class="text-end fw-bold">{{ purchase.grand_total|floatformat:2 }}</td>
+                        <td class="text-end fw-bold">{{ purchase.grand_total|money }}</td>
                         <td>
                             {% if purchase.payment_status == 'paid' %}
                             <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Paid</span>

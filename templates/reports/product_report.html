@@ -1,10 +1,15 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Product Report{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="mb-0"><i class="bi bi-box me-2" style="color:#6E8B7A;"></i>Product Report</h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success btn-sm" href="{% url 'product_report_export' 'csv' %}?q={{ query|urlencode }}"><i class="bi bi-filetype-csv me-1"></i>Exportar CSV</a>
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'product_report_export' 'pdf' %}?q={{ query|urlencode }}"><i class="bi bi-file-earmark-pdf me-1"></i>Exportar PDF</a>
+    </div>
 </div>
 
 <div class="card border-0 shadow-sm mb-4">
@@ -80,7 +85,7 @@
                             <small class="text-muted">SKU: {{ stat.product.sku }}</small>
                         </td>
                         <td class="text-center"><span class="badge bg-primary">{{ stat.total_sold }}</span></td>
-                        <td class="text-end fw-bold" style="color:#28a745;">{{ stat.total_revenue|floatformat:2 }}</td>
+                        <td class="text-end fw-bold" style="color:#28a745;">{{ stat.total_revenue|money }}</td>
                     </tr>
                     {% empty %}
                     <tr>

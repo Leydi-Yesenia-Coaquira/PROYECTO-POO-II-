@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Inventory Management{% endblock %}
 
@@ -81,8 +82,8 @@
               <td>{{ product.category|default:"-" }}</td>
               <td class="fw-semibold">{{ product.stock_quantity }}</td>
               <td>{{ product.minimum_stock }}</td>
-              <td>{{ product.purchase_price|floatformat:2 }}</td>
-              <td class="fw-semibold">{{ product.selling_price|floatformat:2 }}</td>
+              <td>{{ product.purchase_price|money }}</td>
+              <td class="fw-semibold">{{ product.selling_price|money }}</td>
               <td>
                 {% if product.stock_status == 'out_of_stock' %}
                 <span class="badge bg-danger">Out of Stock</span>

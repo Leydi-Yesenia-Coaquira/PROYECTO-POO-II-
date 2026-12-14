@@ -1218,6 +1218,7 @@
   let cart = [];
   let currentPaymentMethod = 'cash';
   let lastSaleId = null;
+  let isProcessing = false;
 
   // ==================== CSRF ====================
   function getCSRFToken() {
@@ -1283,14 +1284,15 @@
 
   window.updateQuantity = function(index, qty) {
     if (index < 0 || index >= cart.length) return;
-    qty = parseInt(qty);
+    qty = parseInt(qty, 10);
     if (isNaN(qty) || qty < 1) {
-      removeFromCart(index);
+      // Al borrar el campo para escribir otra cantidad no eliminamos la línea.
+      renderCart();
       return;
     }
     if (qty > cart[index].stock_quantity) {
       qty = cart[index].stock_quantity;
-      showToast('Max stock: ' + cart[index].stock_quantity, 'error');
+      showToast('Stock máximo disponible: ' + cart[index].stock_quantity, 'error');
     }
     cart[index].quantity = qty;
     renderCart();
@@ -1300,6 +1302,10 @@
   window.changeQuantity = function(index, delta) {
     if (index < 0 || index >= cart.length) return;
     const newQty = cart[index].quantity + delta;
+    if (newQty < 1) {
+      removeFromCart(index);
+      return;
+    }
     updateQuantity(index, newQty);
   };
 
@@ -1349,7 +1355,6 @@
               min="1"
               max="${item.stock_quantity}"
               onchange="updateQuantity(${index}, this.value)"
-              oninput="updateQuantity(${index}, this.value)"
             >
             <button onclick="changeQuantity(${index}, 1)" title="Increase">
               <i class="bi bi-plus"></i>
@@ -1481,8 +1486,9 @@
 
   // ==================== COMPLETE SALE ====================
   window.completeSale = function(orderStatus = 'completed') {
+    if (isProcessing) return;
     if (cart.length === 0) {
-      showToast('Cart is empty. Add products first.', 'error');
+      showToast('El carrito está vacío. Agrega productos primero.', 'error');
       return;
     }
 
@@ -1526,6 +1532,7 @@
     };
 
     const btn = document.querySelector('.btn-complete-sale');
+    isProcessing = true;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Procesando...';
 
@@ -1613,36 +1620,10 @@
       showToast(msg, 'error');
     })
     .finally(() => {
+      isProcessing = false;
       btn.disabled = false;
       btn.innerHTML = '<i class="bi bi-check-circle"></i>Emitir Venta<span class="shortcut-hint">F9</span>';
     });
-  };
-
-  function discountAmount(val, type) {
-    const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    return type === 'percent' ? subtotal * (val / 100) : val;
-  }
-
-  // ==================== HOLD SALE ====================
-  window.holdSale = function() {
-    if (cart.length === 0) {
-      showToast('Cart is empty. Nothing to hold.', 'error');
-      return;
-    }
-    const heldSale = {
-      cart: JSON.parse(JSON.stringify(cart)),
-      payment_method: currentPaymentMethod,
-      discount: document.getElementById('discountValue').value,
-      discount_type: document.getElementById('discountType').value,
-      customer_id: document.getElementById('customerSelect').value,
-      timestamp: new Date().toISOString()
-    };
-
-    let heldSales = JSON.parse(localStorage.getItem('heldSales') || '[]');
-    heldSales.push(heldSale);
-    localStorage.setItem('heldSales', JSON.stringify(heldSales));
-
-    showToast('Sale held successfully (' + heldSales.length + ' held)', 'info');
   };
 
   // ==================== PRINT RECEIPT ====================

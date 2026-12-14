@@ -1,4 +1,5 @@
 import uuid
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.text import slugify
 
@@ -11,12 +12,12 @@ class Product(models.Model):
     category = models.ForeignKey('categories.Category', on_delete=models.SET_NULL, null=True, blank=True, related_name='products')
     brand = models.ForeignKey('brands.Brand', on_delete=models.SET_NULL, null=True, blank=True, related_name='products')
     description = models.TextField(blank=True)
-    purchase_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    selling_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    purchase_price = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    selling_price = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     discount = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
-    stock_quantity = models.IntegerField(default=0)
-    minimum_stock = models.IntegerField(default=5)
+    stock_quantity = models.IntegerField(default=0, validators=[MinValueValidator(0)])
+    minimum_stock = models.IntegerField(default=5, validators=[MinValueValidator(0)])
     supplier = models.ForeignKey('suppliers.Supplier', on_delete=models.SET_NULL, null=True, blank=True, related_name='products')
     image = models.ImageField(upload_to='products/', blank=True, null=True)
     warranty = models.CharField(max_length=100, blank=True)
@@ -26,6 +27,19 @@ class Product(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['is_active', 'stock_quantity']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(stock_quantity__gte=0),
+                name='product_stock_non_negative',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(purchase_price__gte=0) & models.Q(selling_price__gte=0),
+                name='product_prices_non_negative',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.sku})"

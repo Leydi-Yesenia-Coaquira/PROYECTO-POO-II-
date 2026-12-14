@@ -54,7 +54,7 @@
                         <select id="productSelect" class="form-select">
                             <option value="">-- Select Product --</option>
                             {% for product in products %}
-                            <option value="{{ product.pk }}" data-price="{{ product.selling_price }}" data-tax="{{ product.tax_rate }}">{{ product.name }}</option>
+                            <option value="{{ product.pk }}" data-price="{{ product.purchase_price }}" data-tax="{{ product.tax_rate }}">{{ product.name }}</option>
                             {% endfor %}
                         </select>
                     </div>

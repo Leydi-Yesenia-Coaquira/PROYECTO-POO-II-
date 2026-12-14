@@ -21,6 +21,7 @@ Sistema de gestión comercial (POS) para una florería MYPE, desarrollado con **
 - [API](#api)
 - [Configuración de la tienda](#configuración-de-la-tienda)
 - [Pruebas](#pruebas)
+- [Despliegue en Plesk](#despliegue-en-plesk)
 - [Solución de problemas](#solución-de-problemas)
 - [Notas para producción](#notas-para-producción)
 - [Licencia](#licencia)
@@ -52,11 +53,16 @@ Sistema de gestión comercial (POS) para una florería MYPE, desarrollado con **
 - Control de stock con estados: disponible, bajo stock y sin stock.
 - Ajustes de inventario (aumento/disminución) con motivo y responsable.
 - Compras a proveedores con incremento automático de stock y seguimiento de estado.
+- **Kardex único:** compras, ventas, devoluciones y ajustes actualizan el stock de forma atómica y dejan un registro en `StockTransaction`.
+- **Integridad de stock:** validaciones y `CheckConstraint` impiden existencias negativas; una compra anulada devuelve stock solo si aún está disponible.
+- **Correlativos seguros:** numeración por prefijo y año mediante `DocumentSequence` (sin duplicados ante concurrencia).
+- **Historial congelado:** las líneas de venta y compra guardan nombre, SKU y costo del producto al momento de la operación.
 
 ### Ventas y reportes
 - Historial de ventas con búsqueda y filtros por fecha, cliente y método de pago.
 - Detalle de venta, comprobante imprimible y PDF.
 - Reportes de ventas, productos, inventario, clientes y rentabilidad, con exportación a **CSV/PDF**.
+- Montos formateados en soles peruanos (`S/ 1,234.50`) en catálogo, inventario, ventas, compras, clientes, reportes y dashboard.
 
 ### Administración
 - Roles de usuario: **Admin**, **Manager** y **Cashier**.
@@ -64,11 +70,30 @@ Sistema de gestión comercial (POS) para una florería MYPE, desarrollado con **
 - Auditoría de acciones (altas, ajustes, ventas, etc.).
 - Dashboard con estadísticas, gráficos, ventas recientes, alertas de stock y productos más vendidos.
 
+### Rendimiento y consultas
+- Reportes de ventas y rentabilidad agrupados por día en una sola consulta (su costo no crece con el número de días del rango).
+- Filtros de fecha por rango (`created_at__gte` / `created_at__lt`) que aprovechan los índices en lugar de `created_at__date`.
+- Índices en fechas, estados y métodos de pago de ventas/compras, y en productos/clientes activos.
+- Listado de clientes con métricas (`compras`, `gasto`) anotadas en la misma consulta, sin N+1.
+- Configuración de la tienda cacheada y invalidada automáticamente al guardarla.
+- Caché compartida entre procesos (`DJANGO_CACHE_BACKEND=file` en producción) y vigencia máxima de 10 minutos para los ajustes, de modo que varios workers de Passenger no muestren datos desfasados.
+- Pruebas que verifican que el número de consultas se mantiene constante al ampliar el rango de fechas.
+- SQLite en modo **WAL** con `synchronous=NORMAL` y `timeout=20s`, para permitir lecturas concurrentes y evitar bloqueos al escribir.
+- Respaldo en caliente con verificación de integridad y rotación (`python manage.py respaldar_bd`), con copia opcional de `media/`.
+
+### Calidad de código y patrones
+- **Decorator genérico de reportes:** `ReporteTablaBase` describe columnas, filas y resumen; `ReporteCSVDecorator` y `ReportePDFDecorator` añaden formatos sin tocar la lógica de cada reporte. Ventas usa además `ReporteTotalesDecorator`.
+- **Mismo patrón en todos los módulos:** exportaciones de ventas, productos, inventario, clientes y rentabilidad comparten el decorador y los helpers de formato.
+- Imports a nivel de módulo (sin imports locales en vistas), `require_POST` en endpoints de escritura y logging de errores inesperados.
+- Errores internos ya no se filtran al cliente: las vistas devuelven mensajes genéricos y registran la excepción en el log.
+
 ### Experiencia de uso
 - Diseño floral minimalista (crema, salvia y rosa empolvado) con tipografías Cormorant Garamond + Jost.
 - Modo oscuro persistente.
 - Diseño responsive (escritorio, tablet y móvil).
 - Notificaciones tipo toast y validaciones de formularios.
+- Rangos rápidos de fecha (hoy, 7 días, 30 días, mes actual) en ventas, reportes y rentabilidad.
+- POS con validación de stock al digitar cantidades, protección contra doble envío y confirmación de pedidos pendientes desde el historial.
 
 ---
 
@@ -80,14 +105,16 @@ Sistema de gestión comercial (POS) para una florería MYPE, desarrollado con **
 | **Manager** | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | **Cashier** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
-Los permisos se implementan con métodos del modelo `User` (`has_pos_access`, `has_inventory_access`, `has_reports_access`, `has_purchase_access`, `has_user_management_access`, `has_settings_access`).
+Los permisos se implementan con métodos del modelo `User` (`has_pos_access`, `has_inventory_access`, `has_reports_access`, `has_purchase_access`, `has_sale_management_access`, `has_user_management_access`, `has_settings_access`) y se aplican en las vistas con el decorador `accounts.decorators.permission_required`. Un usuario con `is_active_staff=False` no puede iniciar sesión (backend `ActiveStaffBackend`).
 
 ---
 
 ## Tecnologías
 
-- **Backend:** Python 3.12+ y Django 6.x
+- **Backend:** Python 3.10+ y Django 5.2 LTS
 - **Base de datos:** SQLite (por defecto)
+- **Servido de estáticos:** WhiteNoise (`collectstatic`)
+- **Despliegue:** Plesk / Passenger (`passenger_wsgi.py`)
 - **API:** Django REST Framework
 - **Frontend:** HTML5, CSS3, Bootstrap 5, Bootstrap Icons, JavaScript vanilla
 - **Gráficos:** Chart.js
@@ -95,14 +122,17 @@ Los permisos se implementan con métodos del modelo `User` (`has_pos_access`, `h
 - **Imágenes:** Pillow
 - **Zona horaria / idioma:** `America/Lima`, español (`es`)
 
+Django se fija en la rama **5.2 LTS** (soporte hasta abril de 2028) para poder ejecutarse con **Python 3.10**, que es la versión disponible en el Plesk del curso. Django 6 exige Python 3.12 o superior; si el hosting se actualiza, basta con subir la restricción en `requirements.txt` y volver a ejecutar las pruebas.
+
 Dependencias declaradas en `requirements.txt`:
 
 ```txt
-Django>=6.0,<7.0
+Django>=5.2,<6.0
 djangorestframework>=3.17
 django-cors-headers>=4.9
 Pillow>=10.0
 reportlab>=4.0
+whitenoise>=6.6
 coverage>=7.0
 ```
 
@@ -113,8 +143,11 @@ coverage>=7.0
 ```text
 sistema-ventas-mype/
 ├── manage.py                    # Utilidad de administración de Django
+├── passenger_wsgi.py            # Entrada WSGI para Plesk/Passenger
 ├── requirements.txt             # Dependencias de Python
 ├── README.md
+├── .env.example                 # Variables de entorno para producción
+├── .htaccess                    # Protección si el proyecto vive en httpdocs
 ├── .gitignore                   # Excluye BD, venv, .env, artefactos
 │
 ├── config/                      # Configuración del proyecto
@@ -129,7 +162,9 @@ sistema-ventas-mype/
 │   ├── urls.py
 │   ├── context_processors.py    # Perfil y configuración de tienda
 │   └── management/commands/
-│       └── seed_data.py         # Generador de datos demo
+│       ├── seed_data.py         # Generador de datos demo
+│       ├── respaldar_bd.py      # Respaldo de SQLite y media
+│       └── verificar_produccion.py  # Chequeo previo al despliegue
 │
 ├── dashboard/                   # Panel general con métricas y gráficos
 ├── products/                    # Catálogo de productos y API de búsqueda
@@ -148,6 +183,7 @@ sistema-ventas-mype/
 │
 ├── mype_core/                   # Núcleo de dominio y patrones de diseño
 │   ├── domain.py
+│   ├── media.py                 # Servido de /media/ para producción
 │   ├── patterns/                # Factory, strategy, repository, decorator
 │   ├── services/                # Servicios de venta
 │   └── infrastructure/          # Repositorios Django (auditoría)
@@ -174,6 +210,10 @@ sistema-ventas-mype/
 │
 ├── media/                       # Archivos subidos (se crea al usar imágenes)
 ├── staticfiles/                 # Salida de collectstatic (producción)
+├── logs/                        # Logs rotativos de Django (producción)
+├── var/                         # Datos generados en producción
+│   ├── cache/                   # Caché en disco
+│   └── respaldos/               # Copias de la base y de media/
 └── db.sqlite3                   # Base de datos local (no se versiona)
 ```
 
@@ -183,7 +223,7 @@ sistema-ventas-mype/
 
 ## Requisitos previos
 
-- **Python 3.12 o superior** (probado con Python 3.15).
+- **Python 3.10 o superior** (probado con Python 3.10 + Django 5.2 y con Python 3.15).
 - **Git** para clonar el repositorio.
 - Un navegador moderno (Chrome, Edge, Firefox).
 - Opcional: entorno gráfico para visualizar los PDF generados.
@@ -263,6 +303,17 @@ export DJANGO_SECRET_KEY="cambia-esta-clave-por-una-segura"
 
 > También puedes crear un archivo `.env` (ya ignorado por Git) y cargarlo con tu herramienta preferida, pero el proyecto lee la variable `DJANGO_SECRET_KEY` directamente del entorno.
 
+Variables de entorno soportadas:
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | Clave de desarrollo (solo si `DJANGO_DEBUG=True`) | Clave criptográfica de Django. Obligatoria en producción. |
+| `DJANGO_DEBUG` | `True` | `False` para producción. |
+| `DJANGO_ALLOWED_HOSTS` | `*` en desarrollo, `localhost,127.0.0.1` en producción | Hosts permitidos, separados por comas. |
+| `DJANGO_CORS_ALLOW_ALL` | `False` | Habilita CORS abierto (no recomendado). |
+| `DJANGO_CORS_ALLOWED_ORIGINS` | vacío | Orígenes CORS permitidos, separados por comas. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `http://localhost:8000,...` | Orígenes de confianza para CSRF. |
+
 ### 5. Aplicar migraciones
 
 ```bash
@@ -277,15 +328,22 @@ Esto crea la base de datos SQLite (`db.sqlite3`) con todas las tablas.
 python manage.py seed_data
 ```
 
-El comando es **idempotente**: se puede ejecutar varias veces sin duplicar registros. Crea usuarios, configuración, catálogo floral, clientes, proveedores, compras, ventas y ajustes de inventario.
+El comando solo siembra una base vacía. Si ya existen productos, ventas o clientes, se detiene para no mezclar datos reales con la demo.
 
-Si necesitas limpiar los datos demo anteriores antes de regenerarlos:
+Si necesitas reemplazar los datos demo anteriores:
 
 ```bash
 python manage.py seed_data --reset
 ```
 
-> ⚠️ `--reset` elimina los registros de demostración. No lo uses sobre datos reales.
+Si quieres añadir la demo a una base que ya tiene datos sin borrar nada:
+
+```bash
+python manage.py seed_data --force
+```
+
+> ⚠️ `--reset` elimina todos los registros de negocio (ventas, compras, productos, clientes). No lo uses sobre datos reales.
+> Con `DJANGO_DEBUG=False` (producción) cualquier sembrado exige `--force`; para un usuario real usa `createsuperuser`.
 
 ### 7. Crear un superusuario (opcional)
 
@@ -325,12 +383,20 @@ python manage.py collectstatic
 | Categorías | 12 |
 | Colecciones / marcas | 10 |
 | Proveedores / viveros | 8 |
-| Clientes | 41 |
+| Clientes | 24 |
 | Compras | 8 |
 | Ventas | 60 |
 | Ajustes de inventario | 6 |
 
-Incluye productos sin stock y con bajo stock para probar las alertas, además de comprobantes PDF de muestra.
+Incluye productos sin stock y con bajo stock para probar las alertas, ventas de 1 a 3 líneas con estados `completed`/`pending`, y comprobantes PDF de muestra. El stock final de cada producto cuadra exactamente con la suma de su kardex (`StockTransaction`), incluida la carga inicial de inventario.
+
+El comando protege los datos existentes:
+
+- Base vacía: siembra directamente.
+- Base con productos, ventas o clientes: exige `--reset` (reemplazar) o `--force` (añadir).
+- `DJANGO_DEBUG=False`: exige `--force`, porque la demo no está pensada para producción.
+
+Al terminar recuerda que las cuentas creadas usan claves públicas (`admin123`, `manager123`, `cashier123`); `python manage.py verificar_produccion` avisa si siguen activas.
 
 ---
 
@@ -342,7 +408,7 @@ Incluye productos sin stock y con bajo stock para probar las alertas, además de
 | Manager | `manager` | `manager123` |
 | Cashier | `cashier` | `cashier123` |
 
-> Cambia o elimina estas cuentas antes de usar el sistema con datos reales.
+> Cambia o elimina estas cuentas antes de usar el sistema con datos reales. Como administrador puedes hacerlo desde **Usuarios → Editar**, o crear un administrador propio con `python manage.py createsuperuser`.
 
 ---
 
@@ -399,10 +465,13 @@ Flujo típico de venta:
 | `/accounts/audit/` | Auditoría (Admin) |
 | `/admin/` | Administración de Django |
 
-Exportaciones de ventas:
+Exportaciones de reportes (mismo patrón Decorator para todos):
 
-- `/reports/sales/export/csv/`
-- `/reports/sales/export/pdf/`
+- `/reports/sales/export/csv/` y `/reports/sales/export/pdf/`
+- `/reports/products/export/csv/` y `/reports/products/export/pdf/`
+- `/reports/inventory/export/csv/` y `/reports/inventory/export/pdf/`
+- `/reports/customers/export/csv/` y `/reports/customers/export/pdf/`
+- `/reports/profit/export/csv/` y `/reports/profit/export/pdf/`
 
 ---
 
@@ -445,6 +514,8 @@ Estos valores se inyectan globalmente mediante `accounts.context_processors.stor
 python manage.py test
 ```
 
+La suite incluye **115 pruebas**: modelos, patrones (Strategy/Factory/Decorator/Repository), permisos por rol, integridad de stock, kardex, snapshots históricos y correlativos, exportaciones CSV/PDF de todos los reportes, presets de fechas, caché compartida, respaldos, servido de media de respaldo, verificación de despliegue, protecciones del sembrado y pruebas de rendimiento que verifican un número constante de consultas por reporte.
+
 O por aplicación:
 
 ```bash
@@ -463,7 +534,7 @@ coverage report
 ## Solución de problemas
 
 **`python` no se reconoce**
-- Instala Python 3.12+ y marca “Add Python to PATH” durante la instalación.
+- Instala Python 3.10+ y marca “Add Python to PATH” durante la instalación.
 
 **No activa el entorno virtual en PowerShell**
 - Ejecuta `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` y vuelve a intentar.
@@ -495,19 +566,196 @@ coverage report
 **Error de CSRF al entrar por otro host/puerto**
 - Agrega tu origen a `CSRF_TRUSTED_ORIGINS` en `config/settings.py`.
 
+**La aplicación responde 502/503 en Plesk**
+- Revisa `logs/django.log`; las causas habituales son `DJANGO_SECRET_KEY` ausente, `logs/` sin permisos o una ruta de base de datos inexistente.
+- Corrige y reinicia la aplicación desde el panel Python.
+
+**`database is locked`**
+- Confirma que SQLite está en modo WAL y en disco local (no NFS).
+- Comprueba que no haya copias de seguridad manuales leyendo el archivo.
+- `verificar_produccion` informa el modo y la integridad de la base.
+
+**El login devuelve 403 en producción**
+- `DJANGO_CSRF_TRUSTED_ORIGINS` debe incluir `https://` y el host exacto (con y sin `www` si usas ambos).
+
+**Las imágenes dan 404 en producción**
+- Configura el alias de Apache para `/media/` o define `DJANGO_SERVE_MEDIA=True` y reinicia la aplicación.
+
+---
+
+## Despliegue en Plesk
+
+### 1. Antes de subir
+
+- **No subas** `.venv/`, `db.sqlite3`, `db.sqlite3-wal`, `db.sqlite3-shm`, `media/`, `staticfiles/`, `logs/`, `var/`, `.coverage`, `comprobantes_muestra/`, `__pycache__/` ni `.env`.
+  Todos están en `.gitignore`; si usas FTP/ZIP, exclúyelos manualmente.
+- Confirma que el servidor ofrece **Python 3.10 o superior**. Con 3.10 se usa Django 5.2 LTS (lo que fija `requirements.txt`); con 3.12+ podrías subir a Django 6 más adelante.
+- El proyecto ya incluye `passenger_wsgi.py`, que es el punto de entrada que busca Plesk.
+
+### 2. Crear la aplicación Python en Plesk
+
+1. En Plesk: **Websites & Domains → Python** (o *Setup Python App*).
+2. Elige la versión disponible: **3.10+** (ideal 3.12+).
+3. Application root: la carpeta del proyecto (`sistema-ventas-mype`).
+4. Application startup file: `passenger_wsgi.py`.
+5. Document root: preferiblemente **fuera de `httpdocs`**; si la app queda dentro de `httpdocs`, protege al menos `db.sqlite3`, `.env`, `.git` y `.venv` con directivas de Apache.
+6. Instala dependencias desde el entorno virtual que crea Plesk:
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Variables de entorno
+
+Configúralas en **Python → Environment variables** (no en el repositorio):
+
+| Variable | Valor recomendado |
+|---|---|
+| `DJANGO_DEBUG` | `False` |
+| `DJANGO_SECRET_KEY` | Clave larga y aleatoria |
+| `DJANGO_ALLOWED_HOSTS` | `tudominio.com,www.tudominio.com` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://tudominio.com,https://www.tudominio.com` |
+| `DJANGO_SECURE_SSL_REDIRECT` | `True` cuando el HTTPS ya funcione |
+| `DJANGO_SECURE_COOKIES` | `True` cuando el HTTPS ya funcione |
+| `DJANGO_HSTS_SECONDS` | `0` al inicio; luego `31536000` |
+| `DJANGO_DB_PATH` | Opcional: ruta privada para `db.sqlite3` |
+| `DJANGO_MEDIA_ROOT` | Opcional: ruta privada para `media/` |
+| `DJANGO_SERVE_MEDIA` | `True` solo si no puedes usar el alias de Apache para `/media/` |
+| `DJANGO_CACHE_BACKEND` | `file` en producción; `locmem` solo en desarrollo |
+| `DJANGO_CACHE_DIR` | Opcional: carpeta de caché (por defecto `var/cache`) |
+| `DJANGO_STORE_SETTINGS_CACHE_TTL` | `600` segundos |
+| `DJANGO_LOG_LEVEL` | `INFO` |
+
+Genera la clave secreta con:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+### 4. Base de datos y estáticos
+
+Desde la consola de la aplicación en Plesk:
+
+```bash
+python manage.py migrate
+python manage.py collectstatic --noinput
+python manage.py seed_data --force   # opcional: solo si quieres la demo
+python manage.py createsuperuser    # opcional: usuario administrador propio
+python manage.py verificar_produccion
+python manage.py check --deploy
+```
+
+- `verificar_produccion` revisa versión de Python, `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS`, HTTPS, estáticos, permisos de `media/` y `logs/`, modo WAL, integridad de SQLite y migraciones pendientes. Devuelve código de salida 1 si algo impide desplegar; con `--no-fallar` solo informa.
+- Los estáticos los sirve **WhiteNoise** desde `staticfiles/`; no necesitas configurar un alias de Apache para `/static/`.
+- Si usas `DJANGO_DB_PATH`, crea esa carpeta y dale permisos de escritura al usuario de la aplicación (SQLite necesita crear también `-wal` y `-shm`).
+- Si Passenger atiende con más de un proceso, mantén `DJANGO_CACHE_BACKEND=file` (es el valor automático con `DJANGO_DEBUG=False`) y comprueba que `var/cache/` o `DJANGO_CACHE_DIR` sea escribible. Con caché en memoria cada worker guardaría su propia copia de los ajustes de tienda.
+- Si subes el `db.sqlite3` local para conservar la demo, hazlo por separado y colócalo en una ruta privada, nunca dentro de `httpdocs`.
+
+### 5. Archivos multimedia
+
+Las imágenes de productos, avatares y logo se guardan en `media/`. WhiteNoise **no** debe usarse para archivos subidos por usuarios. Tienes dos opciones:
+
+**Opción A (recomendada): alias de Apache.** Añade en **Additional Apache directives**:
+
+```apache
+Alias /media/ /var/www/vhosts/TU-DOMINIO/private/media/
+<Directory /var/www/vhosts/TU-DOMINIO/private/media/>
+    Require all granted
+</Directory>
+```
+
+Ajusta la ruta a la que uses en `DJANGO_MEDIA_ROOT`.
+
+**Opción B: servido por Django.** Si el plan no permite directivas, define `DJANGO_SERVE_MEDIA=True`. Django servirá `/media/` a través de la vista `mype_core.media.servir_media`, que **exige sesión iniciada** y bloquea rutas fuera de `MEDIA_ROOT`. Es más lento que Apache, así que úsalo solo si la opción A no está disponible.
+
+### 6. Protección de archivos internos
+
+Si la aplicación queda dentro de `httpdocs`, el proyecto incluye un `.htaccess` que bloquea `.env`, `.git`, `db.sqlite3*`, `*.py`, `*.log`, `requirements.txt`, `logs/`, `staticfiles/` y `.venv/`, y desactiva el listado de directorios. Plesk lo aplica si Apache tiene `AllowOverride` habilitado; si no, añade las mismas reglas como directivas de Apache.
+
+Comprueba desde el navegador que `https://tudominio.com/db.sqlite3` y `https://tudominio.com/.env` responden **403 o 404**, nunca con el contenido.
+
+### 7. HTTPS y dominio
+
+- Activa el certificado **Let's Encrypt** en Plesk.
+- Activa **Redirect HTTP to HTTPS**.
+- Verifica que `DJANGO_CSRF_TRUSTED_ORIGINS` incluya el dominio con `https://`; si falta, el login y el POS devolverán error 403.
+- Entra a `https://tudominio.com/accounts/login/` y prueba login, POS, reportes y exportaciones.
+- Comprueba que `/static/css/style.css` carga y que las imágenes de productos se ven (alias de media u opción B).
+
+### 8. Respaldos
+
+La base usa WAL, así que **no copies `db.sqlite3` a mano**: dejarías fuera transacciones pendientes. Usa el comando incluido, que emplea la API de respaldo de SQLite y verifica la integridad de la copia:
+
+```bash
+python manage.py respaldar_bd --conservar 14 --media
+```
+
+| Opción | Efecto |
+|---|---|
+| `--destino DIR` | Carpeta de salida (por defecto `var/respaldos/`) |
+| `--conservar N` | Mantiene las N copias más recientes (14 por defecto) |
+| `--media` | Añade un `.tar.gz` de `media/` |
+
+En Plesk, prográmalo a diario en **Tools & Settings → Scheduled Tasks**:
+
+```bash
+cd /var/www/vhosts/TU-DOMINIO/httpdocs && DJANGO_DB_PATH=/ruta/privada/db.sqlite3 \
+/var/www/vhosts/TU-DOMINIO/.virtualenvs/sistema-ventas/3.10/bin/python manage.py respaldar_bd --conservar 14
+```
+
+Si usas `DJANGO_DB_PATH` o `DJANGO_MEDIA_ROOT`, repítelos en la tarea: el cron de Plesk no siempre hereda las variables del panel Python.
+
+**Restaurar una copia:**
+
+1. Detén la aplicación en Plesk (Python → Stop).
+2. Aparta la base actual por si acaso.
+3. Copia la copia elegida sobre la ruta de `DJANGO_DB_PATH` (o `db.sqlite3`).
+4. Elimina los `db.sqlite3-wal` y `db.sqlite3-shm` antiguos.
+5. Inicia la aplicación y ejecuta `python manage.py verificar_produccion`.
+
+Respaldar `media/` con `--media` y conservar los logs de `logs/` (rotan solos: 5 MB por archivo, 5 archivos) completa la copia de seguridad.
+
+### 9. Verificación después de desplegar
+
+Reinicia la aplicación desde Plesk (los cambios de variables de entorno no se aplican solos) y comprueba en este orden:
+
+| Prueba | Resultado esperado |
+|---|---|
+| `https://tudominio.com/` sin sesión | Redirige a `/accounts/login/` |
+| Login con tu usuario | Entra al dashboard |
+| `/static/css/style.css` | 200 y `text/css` |
+| Imagen de un producto | 200 (alias de media o `DJANGO_SERVE_MEDIA=True`) |
+| `/db.sqlite3` y `/.env` | 403 o 404, nunca el contenido |
+| POS: agregar producto y cobrar | Venta registrada y stock descontado |
+| Anular venta como cajero | Botón oculto y 403 si fuerza la URL |
+| Reportes: filtro de fechas y exportar CSV/PDF | Archivo descargado correctamente |
+| `logs/django.log` | Sin errores 500 inesperados |
+| `python manage.py verificar_produccion` en Plesk | Sin errores |
+
+### Checklist rápido
+
+- [ ] Python 3.10+ y `pip install -r requirements.txt`
+- [ ] `DJANGO_DEBUG=False` y `DJANGO_SECRET_KEY` definidos
+- [ ] `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` con el dominio real
+- [ ] `migrate` y `collectstatic` ejecutados
+- [ ] `python manage.py verificar_produccion` sin errores
+- [ ] HTTPS activo y cookies seguras habilitadas
+- [ ] Base de datos fuera de `httpdocs` o protegida con `.htaccess`
+- [ ] `/media/` resuelto con alias de Apache o `DJANGO_SERVE_MEDIA=True`
+- [ ] Credenciales demo cambiadas
+- [ ] Respaldo de base de datos y `media/`
+
 ---
 
 ## Notas para producción
-
-Antes de desplegar en un servidor real:
 
 1. Define `DJANGO_SECRET_KEY` con una clave segura y privada.
 2. Cambia `DEBUG = False`.
 3. Restringe `ALLOWED_HOSTS` a tu dominio.
 4. Configura `CSRF_TRUSTED_ORIGINS` con tu dominio HTTPS.
-5. Ejecuta `python manage.py collectstatic` y sirve estáticos con el servidor web.
-6. Usa un servidor de aplicaciones (Gunicorn/uWSGI) y un proxy (Nginx/Apache).
-7. Considera migrar de SQLite a PostgreSQL para cargas mayores.
+5. Ejecuta `python manage.py collectstatic`.
+6. Ejecuta `python manage.py verificar_produccion`; debe terminar sin errores.
+7. Mantén SQLite mientras el volumen sea de una o dos cajas; para más concurrencia, migra a PostgreSQL.
 8. Elimina o cambia las credenciales de demostración.
 9. Configura respaldos periódicos de la base de datos y de `media/`.
 

@@ -11,16 +11,20 @@ env/
 # Django
 db.sqlite3
 db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
 media/
 staticfiles/
 .env
 .env.*
+!.env.example
 
 # Generated artifacts
 .coverage
 htmlcov/
 *.log
 comprobantes_muestra/
+var/
 
 # IDE and OS
 .vscode/

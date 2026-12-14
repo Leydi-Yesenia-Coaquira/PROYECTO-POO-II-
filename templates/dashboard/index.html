@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n %}
+{% load l10n money %}
 
 {% block title %}Panel de Florería{% endblock %}
 
@@ -40,7 +40,7 @@
               <i class="bi bi-cash-stack"></i>
             </div>
           </div>
-          <div class="stat-value">{{ today_sales_total|floatformat:2 }}</div>
+          <div class="stat-value">{{ today_sales_total|money }}</div>
           <div class="stat-label">Ventas de Hoy</div>
         </div>
       </div>
@@ -105,7 +105,7 @@
               <i class="bi bi-graph-up-arrow"></i>
             </div>
           </div>
-          <div class="stat-value">{{ total_profit|floatformat:2 }}</div>
+          <div class="stat-value">{{ total_profit|money }}</div>
           <div class="stat-label">Ganancia Total</div>
         </div>
       </div>
@@ -118,7 +118,7 @@
       <div class="card summary-card shadow-sm">
         <div class="card-body text-center">
           <div class="summary-label mb-1">Esta Semana</div>
-          <div class="summary-value" style="color:#6E8B7A;">{{ week_sales_total|floatformat:2 }}</div>
+          <div class="summary-value" style="color:#6E8B7A;">{{ week_sales_total|money }}</div>
         </div>
       </div>
     </div>
@@ -126,7 +126,7 @@
       <div class="card summary-card shadow-sm">
         <div class="card-body text-center">
           <div class="summary-label mb-1">Este Mes</div>
-          <div class="summary-value" style="color:#C08C88;">{{ month_sales_total|floatformat:2 }}</div>
+          <div class="summary-value" style="color:#C08C88;">{{ month_sales_total|money }}</div>
         </div>
       </div>
     </div>
@@ -134,7 +134,7 @@
       <div class="card summary-card shadow-sm">
         <div class="card-body text-center">
           <div class="summary-label mb-1">Histórico</div>
-          <div class="summary-value" style="color:#3D8B63;">{{ all_time_sales_total|floatformat:2 }}</div>
+          <div class="summary-value" style="color:#3D8B63;">{{ all_time_sales_total|money }}</div>
         </div>
       </div>
     </div>
@@ -181,7 +181,7 @@
                   <td>{{ sale.customer|default:"Walk-in" }}</td>
                   <td>{{ sale.created_at|date:"M d, Y" }}</td>
                   <td>{{ sale.get_payment_method_display }}</td>
-                  <td class="fw-semibold">{{ sale.grand_total|floatformat:2 }}</td>
+                  <td class="fw-semibold">{{ sale.grand_total|money }}</td>
                   <td>
                     {% if sale.status == "completed" %}
                     <span class="badge bg-success">Completed</span>
@@ -225,7 +225,7 @@
                 <tr>
                   <td class="fw-semibold">{{ product.product__name }}</td>
                   <td>{{ product.qty }}</td>
-                  <td>{{ product.revenue|floatformat:2 }}</td>
+                  <td>{{ product.revenue|money }}</td>
                 </tr>
                 {% empty %}
                 <tr>

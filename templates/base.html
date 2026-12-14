@@ -43,6 +43,7 @@
 
             <div class="nav-section">Florería y Catálogo</div>
 
+            {% if user.has_inventory_access %}
             <a href="{% url 'product_list' %}" class="nav-item {% if request.resolver_match.url_name == 'product_list' %}active{% endif %}">
                 <span class="nav-icon"><i class="bi bi-flower2"></i></span>
                 <span class="nav-text">Catálogo Floral</span>
@@ -57,16 +58,19 @@
                 <span class="nav-icon"><i class="bi bi-bookmark"></i></span>
                 <span class="nav-text">Colecciones</span>
             </a>
+            {% endif %}
 
             <a href="{% url 'customer_list' %}" class="nav-item {% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}">
                 <span class="nav-icon"><i class="bi bi-people"></i></span>
                 <span class="nav-text">Clientes</span>
             </a>
 
+            {% if user.has_inventory_access %}
             <a href="{% url 'supplier_list' %}" class="nav-item {% if request.resolver_match.url_name == 'supplier_list' %}active{% endif %}">
                 <span class="nav-icon"><i class="bi bi-truck"></i></span>
                 <span class="nav-text">Viveros / Proveedores</span>
             </a>
+            {% endif %}
 
             {% if user.has_inventory_access %}
             <a href="{% url 'inventory_list' %}" class="nav-item {% if request.resolver_match.url_name == 'inventory_list' %}active{% endif %}">

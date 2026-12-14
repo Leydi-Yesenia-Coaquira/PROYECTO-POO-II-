@@ -1,33 +1,29 @@
-"""Decoradores para controlar el acceso según el rol del usuario."""
+"""Decoradores de control de acceso basados en los roles del sistema."""
 from functools import wraps
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import JsonResponse
 
 
-def acceso_requerido(nombre_permiso):
-    """Exige que el usuario haya iniciado sesión y tenga el permiso indicado.
+def permission_required(predicate_name):
+    """Exige que el usuario autenticado cumpla un predicado de rol.
 
-    `nombre_permiso` es el nombre de un método del modelo User, por ejemplo
-    'has_purchase_access' o 'has_reports_access'.
-
-    Uso:
-        @acceso_requerido('has_purchase_access')
-        def purchase_list(request):
-            ...
+    El predicado es un método sin argumentos del modelo ``User``, por ejemplo
+    ``has_inventory_access`` o ``has_reports_access``. Los superusuarios
+    siempre tienen acceso. Si el usuario no cumple el predicado se lanza
+    ``PermissionDenied`` (HTTP 403).
     """
-    def decorador(vista):
-        @wraps(vista)
+
+    def decorator(view_func):
+        @wraps(view_func)
         @login_required
-        def envoltura(request, *args, **kwargs):
-            verificar = getattr(request.user, nombre_permiso, None)
-            if verificar is None or not verificar():
-                # Las peticiones POST vienen del JavaScript y esperan JSON.
-                if request.method == 'POST':
-                    return JsonResponse({'error': 'No tienes permiso para realizar esta acción.'}, status=403)
-                # Las demás muestran la página 403 del sistema.
-                raise PermissionDenied
-            return vista(request, *args, **kwargs)
-        return envoltura
-    return decorador
+        def _wrapped(request, *args, **kwargs):
+            user = request.user
+            predicate = getattr(user, predicate_name, None)
+            if user.is_superuser or (callable(predicate) and predicate()):
+                return view_func(request, *args, **kwargs)
+            raise PermissionDenied
+
+        return _wrapped
+
+    return decorator

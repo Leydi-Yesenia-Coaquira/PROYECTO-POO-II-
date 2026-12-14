@@ -1,0 +1,16 @@
+# Reglas de protección para cuando el proyecto se sirve desde httpdocs.
+# Si la aplicación está fuera del DocumentRoot, este archivo no se usa.
+# Plesk las aplica solo si AllowOverride está habilitado en Apache.
+
+<IfModule mod_authz_core.c>
+    # Bloquea secretos, base de datos, código fuente y registros.
+    <FilesMatch "(?i)(^\.env.*|^\.git.*|^db\.sqlite3.*|\.py$|\.pyc$|\.log$|^requirements\.txt$)">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Carpetas internas que nunca deben descargarse directamente.
+    RewriteRule ^(\.git|\.venv|logs|staticfiles)(/|$) - [F,L]
+</IfModule>

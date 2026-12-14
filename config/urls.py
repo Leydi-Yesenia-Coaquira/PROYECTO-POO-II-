@@ -1,8 +1,10 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
 from django.shortcuts import redirect
+
+from mype_core.media import servir_media
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -30,3 +32,8 @@ handler500 = 'accounts.views.custom_500'
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATICFILES_DIRS[0])
+elif settings.SERVE_MEDIA:
+    # Sustituto del alias de Apache: solo usuarios autenticados ven las imágenes.
+    urlpatterns += [
+        re_path(r'^media/(?P<path>.*)$', servir_media, name='servir_media'),
+    ]

@@ -2,15 +2,26 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.views.decorators.http import require_POST
+from sales.models import Sale
 from .models import Customer
 from .forms import CustomerForm
 
 
+def _con_metricas(queryset):
+    """Anota compras y gasto para evitar dos consultas por cliente."""
+    return queryset.annotate(
+        purchases_count=Count('sales', filter=Q(sales__status='completed')),
+        spending_total=Sum(
+            'sales__grand_total', filter=Q(sales__status='completed')
+        ),
+    )
+
+
 @login_required
 def customer_list(request):
-    queryset = Customer.objects.all()
+    queryset = _con_metricas(Customer.objects.all()).order_by('-created_at')
 
     query = request.GET.get('q', '').strip()
     if query:
@@ -48,8 +59,7 @@ def customer_create(request):
 
 @login_required
 def customer_detail(request, pk):
-    customer = get_object_or_404(Customer, pk=pk)
-    from sales.models import Sale
+    customer = get_object_or_404(_con_metricas(Customer.objects.all()), pk=pk)
     purchase_history = Sale.objects.filter(
         customer=customer
     ).select_related('cashier').order_by('-created_at')

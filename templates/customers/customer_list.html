@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Customers{% endblock %}
 
@@ -77,8 +78,8 @@
               <td>{{ customer.phone|default:"-" }}</td>
               <td>{{ customer.email|default:"-" }}</td>
               <td>{{ customer.city|default:"-" }}</td>
-              <td>{{ customer.total_purchases }}</td>
-              <td class="fw-semibold">{{ customer.total_spending|floatformat:2 }}</td>
+              <td>{{ customer.purchases_count|default:0 }}</td>
+              <td class="fw-semibold">{{ customer.spending_total|default:0|money }}</td>
               <td>
                 {% if customer.is_active %}
                 <span class="badge bg-success">Active</span>

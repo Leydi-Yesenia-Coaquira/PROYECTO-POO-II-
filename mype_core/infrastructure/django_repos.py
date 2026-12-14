@@ -12,6 +12,7 @@ from mype_core.patterns.repository import (
     PedidoRepository,
     ProductoRepository,
 )
+from mype_core.utils import fin_del_dia_exclusivo, inicio_del_dia, parse_fecha
 from products.models import Product
 from sales.models import Sale, SaleItem, StockTransaction
 
@@ -26,6 +27,7 @@ def _producto_a_dto(prod: Product) -> ProductoDTO:
         stock_actual=prod.stock_quantity,
         stock_minimo=prod.minimum_stock,
         activo=prod.is_active,
+        costo_unitario=prod.purchase_price,
     )
 
 
@@ -158,10 +160,12 @@ class DjangoPedidoRepository(PedidoRepository):
 
     def listar(self, **filtros: Any) -> list[Sale]:
         qs = Sale.objects.select_related('customer', 'cashier').all()
-        if filtros.get('date_from'):
-            qs = qs.filter(created_at__date__gte=filtros['date_from'])
-        if filtros.get('date_to'):
-            qs = qs.filter(created_at__date__lte=filtros['date_to'])
+        fecha_desde = parse_fecha(filtros.get('date_from'))
+        fecha_hasta = parse_fecha(filtros.get('date_to'))
+        if fecha_desde:
+            qs = qs.filter(created_at__gte=inicio_del_dia(fecha_desde))
+        if fecha_hasta:
+            qs = qs.filter(created_at__lt=fin_del_dia_exclusivo(fecha_hasta))
         if filtros.get('status'):
             qs = qs.filter(status=filtros['status'])
         return list(qs)
@@ -214,6 +218,9 @@ class DjangoPedidoRepository(PedidoRepository):
             SaleItem.objects.create(
                 sale=sale,
                 product_id=item['producto_id'],
+                product_name=item.get('nombre', ''),
+                product_sku=item.get('sku', ''),
+                unit_cost=item.get('costo_unitario', 0),
                 quantity=item['cantidad'],
                 unit_price=item['precio_unitario'],
                 discount=item['descuento_pct'],

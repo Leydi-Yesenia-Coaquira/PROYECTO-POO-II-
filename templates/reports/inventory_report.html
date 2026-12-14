@@ -1,10 +1,15 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Inventory Report{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="mb-0"><i class="bi bi-box-seam me-2" style="color:#6E8B7A;"></i>Inventory Report</h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success btn-sm" href="{% url 'inventory_report_export' 'csv' %}"><i class="bi bi-filetype-csv me-1"></i>Exportar CSV</a>
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'inventory_report_export' 'pdf' %}"><i class="bi bi-file-earmark-pdf me-1"></i>Exportar PDF</a>
+    </div>
 </div>
 
 <div class="row g-4 mb-4">
@@ -58,7 +63,7 @@
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center">
             <h6 class="mb-0"><i class="bi bi-currency-dollar me-2"></i>Total Inventory Value</h6>
-            <h4 class="mb-0 fw-bold" style="color:#6E8B7A;">{{ total_stock_value|floatformat:2 }}</h4>
+            <h4 class="mb-0 fw-bold" style="color:#6E8B7A;">{{ total_stock_value|money }}</h4>
         </div>
     </div>
 </div>
@@ -95,8 +100,8 @@
                             <span class="badge bg-success">{{ product.stock_quantity }}</span>
                             {% endif %}
                         </td>
-                        <td class="text-end">{{ product.purchase_price|floatformat:2 }}</td>
-                        <td class="text-end fw-bold">{{ product.stock_value|floatformat:2 }}</td>
+                        <td class="text-end">{{ product.purchase_price|money }}</td>
+                        <td class="text-end fw-bold">{{ product.stock_value|money }}</td>
                     </tr>
                     {% empty %}
                     <tr>

@@ -1,26 +1,33 @@
 import json
 import logging
-from decimal import Decimal
-from django.shortcuts import render, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
-from django.http import HttpResponse, JsonResponse
-from django.db.models import Q
+from decimal import Decimal, InvalidOperation
 
-from mype_core.domain import ClienteDTO, DatosInvalidosError, StockInsuficienteError
-from mype_core.patterns.factory import ComprobanteFactory, generar_comprobante_pdf
-from mype_core.services.venta_service import VentaService
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, render
+
+from accounts.decorators import permission_required
 from accounts.models import StoreSettings
 from categories.models import Category
 from customers.models import Customer
+from mype_core.domain import ClienteDTO, DatosInvalidosError, StockInsuficienteError
+from mype_core.patterns.factory import ComprobanteFactory, generar_comprobante_pdf
+from mype_core.services.venta_service import VentaService
+from mype_core.utils import (
+    fin_del_dia_exclusivo,
+    inicio_del_dia,
+    parse_fecha,
+    presets_de_fechas,
+)
 from products.models import Product
 from .models import Sale
 
 logger = logging.getLogger(__name__)
 
-@login_required
-def pos_view(request):
 
+@permission_required('has_pos_access')
+def pos_view(request):
     products = Product.objects.filter(is_active=True, stock_quantity__gt=0).select_related('category', 'brand')
     categories = Category.objects.filter(is_active=True)
     customers = Customer.objects.filter(is_active=True)
@@ -32,7 +39,6 @@ def pos_view(request):
 
     search = request.GET.get('q', '')
     if search:
-        from django.db.models import Q
         products = products.filter(
             Q(name__icontains=search) |
             Q(sku__icontains=search) |
@@ -48,7 +54,7 @@ def pos_view(request):
     return render(request, 'pos/index.html', context)
 
 
-@login_required
+@permission_required('has_pos_access')
 def pos_create_sale(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
@@ -56,21 +62,27 @@ def pos_create_sale(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+        return JsonResponse({'error': 'JSON inválido.'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'error': 'Datos de venta inválidos.'}, status=400)
 
     items = data.get('items', [])
     if not items:
-        return JsonResponse({'error': 'Cart is empty'}, status=400)
+        return JsonResponse({'error': 'El carrito está vacío.'}, status=400)
+
+    try:
+        discount_val = Decimal(str(data.get('discount', 0) or 0))
+        amount_received = Decimal(str(data.get('amount_received', 0) or 0))
+    except (InvalidOperation, TypeError, ValueError):
+        return JsonResponse({'error': 'Los montos enviados no son válidos.'}, status=400)
 
     customer_id = data.get('customer_id')
     payment_method = data.get('payment_method', 'cash')
-    discount_val = Decimal(str(data.get('discount', 0) or 0))
     discount_strategy = data.get('discount_strategy') or data.get('discount_type') or 'auto'
     receipt_type = data.get('receipt_type', 'auto')
     gift_packaging = bool(data.get('gift_packaging', False))
     order_status = data.get('order_status', 'completed')
     notes = data.get('notes', '')
-    amount_received = Decimal(str(data.get('amount_received', 0) or 0))
 
     service = VentaService()
     try:
@@ -90,8 +102,11 @@ def pos_create_sale(request):
     except (DatosInvalidosError, StockInsuficienteError) as exc:
         return JsonResponse({'error': str(exc)}, status=400)
     except Exception:
-        logger.exception('Error al crear una venta')
-        return JsonResponse({'error': 'Ocurrió un error inesperado al registrar la venta.'}, status=500)
+        logger.exception('Error inesperado al registrar una venta')
+        return JsonResponse(
+            {'error': 'No se pudo registrar la venta. Intenta nuevamente.'},
+            status=500,
+        )
 
     sale = resultado.venta
     return JsonResponse({
@@ -110,9 +125,8 @@ def pos_create_sale(request):
     })
 
 
-@login_required
+@permission_required('has_pos_access')
 def sale_list(request):
-
     query = request.GET.get('q', '')
     date_from = request.GET.get('date_from', '')
     date_to = request.GET.get('date_to', '')
@@ -123,10 +137,12 @@ def sale_list(request):
 
     if query:
         sales = sales.filter(invoice_number__icontains=query)
-    if date_from:
-        sales = sales.filter(created_at__date__gte=date_from)
-    if date_to:
-        sales = sales.filter(created_at__date__lte=date_to)
+    fecha_desde = parse_fecha(date_from)
+    fecha_hasta = parse_fecha(date_to)
+    if fecha_desde:
+        sales = sales.filter(created_at__gte=inicio_del_dia(fecha_desde))
+    if fecha_hasta:
+        sales = sales.filter(created_at__lt=fin_del_dia_exclusivo(fecha_hasta))
     if payment_filter:
         sales = sales.filter(payment_method=payment_filter)
     if customer_filter:
@@ -146,10 +162,11 @@ def sale_list(request):
         'payment_filter': payment_filter,
         'customer_filter': customer_filter,
         'customers': customers,
+        'date_presets': presets_de_fechas(params=request.GET),
     })
 
 
-@login_required
+@permission_required('has_pos_access')
 def sale_detail(request, pk):
     sale = get_object_or_404(
         Sale.objects.select_related('customer', 'cashier'),
@@ -159,7 +176,7 @@ def sale_detail(request, pk):
     return render(request, 'sales/sale_detail.html', {'sale': sale, 'items': items})
 
 
-@login_required
+@permission_required('has_sale_management_access')
 def sale_cancel(request, pk):
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
@@ -170,11 +187,14 @@ def sale_cancel(request, pk):
     except DatosInvalidosError as exc:
         return JsonResponse({'error': str(exc)}, status=400)
     except Exception:
-        logger.exception('Error al anular la venta %s', pk)
-        return JsonResponse({'error': 'Ocurrió un error inesperado al anular la venta.'}, status=500)
+        logger.exception('Error inesperado al anular la venta %s', pk)
+        return JsonResponse(
+            {'error': 'No se pudo anular la venta. Intenta nuevamente.'},
+            status=500,
+        )
 
 
-@login_required
+@permission_required('has_sale_management_access')
 def sale_confirm(request, pk):
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
@@ -185,11 +205,14 @@ def sale_confirm(request, pk):
     except DatosInvalidosError as exc:
         return JsonResponse({'error': str(exc)}, status=400)
     except Exception:
-        logger.exception('Error al confirmar el pedido %s', pk)
-        return JsonResponse({'error': 'Ocurrió un error inesperado al confirmar el pedido.'}, status=500)
+        logger.exception('Error inesperado al confirmar el pedido %s', pk)
+        return JsonResponse(
+            {'error': 'No se pudo confirmar el pedido. Intenta nuevamente.'},
+            status=500,
+        )
 
 
-@login_required
+@permission_required('has_pos_access')
 def sale_receipt(request, pk):
     sale = get_object_or_404(
         Sale.objects.select_related('customer', 'cashier'),
@@ -204,7 +227,7 @@ def sale_receipt(request, pk):
     })
 
 
-@login_required
+@permission_required('has_pos_access')
 def sale_pdf(request, pk):
     sale = get_object_or_404(
         Sale.objects.select_related('customer', 'cashier'),
@@ -212,7 +235,7 @@ def sale_pdf(request, pk):
     )
     items = [
         {
-            'nombre': it.product.name,
+            'nombre': it.product_name or it.product.name,
             'cantidad': it.quantity,
             'precio_unitario': it.unit_price,
             'descuento_pct': it.discount,
@@ -264,7 +287,7 @@ def sale_pdf(request, pk):
     return response
 
 
-@login_required
+@permission_required('has_pos_access')
 def sale_api_search(request):
     query = request.GET.get('q', '')
     sales = Sale.objects.select_related('customer', 'cashier')

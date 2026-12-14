@@ -1,10 +1,15 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Customer Report{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="mb-0"><i class="bi bi-people me-2" style="color:#6E8B7A;"></i>Customer Report</h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success btn-sm" href="{% url 'customer_report_export' 'csv' %}?q={{ query|urlencode }}"><i class="bi bi-filetype-csv me-1"></i>Exportar CSV</a>
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'customer_report_export' 'pdf' %}?q={{ query|urlencode }}"><i class="bi bi-file-earmark-pdf me-1"></i>Exportar PDF</a>
+    </div>
 </div>
 
 <div class="card border-0 shadow-sm mb-4">
@@ -51,7 +56,7 @@
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(40,167,69,0.1);">
                     <i class="bi bi-currency-dollar fs-4" style="color:#28a745;"></i>
                 </div>
-                <h3 class="fw-bold mb-1" style="color:#28a745;">{{ customer_stats.0.total_spending|default:0|floatformat:2 }}</h3>
+                <h3 class="fw-bold mb-1" style="color:#28a745;">{{ customer_stats.0.total_spending|default:0|money }}</h3>
                 <small class="text-muted">Top Customer Spending</small>
             </div>
         </div>
@@ -81,7 +86,7 @@
                             <small class="text-muted">{{ stat.customer.phone|default:"-" }}</small>
                         </td>
                         <td class="text-center"><span class="badge bg-primary">{{ stat.total_purchases }}</span></td>
-                        <td class="text-end fw-bold" style="color:#28a745;">{{ stat.total_spending|floatformat:2 }}</td>
+                        <td class="text-end fw-bold" style="color:#28a745;">{{ stat.total_spending|money }}</td>
                         <td>{{ stat.last_purchase|date:"M d, Y"|default:"Never" }}</td>
                     </tr>
                     {% empty %}

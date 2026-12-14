@@ -38,6 +38,7 @@ class ProductoDTO:
     stock_actual: int
     stock_minimo: int = 5
     activo: bool = True
+    costo_unitario: Decimal = Decimal('0.00')
 
     @property
     def bajo_stock(self) -> bool:

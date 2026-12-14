@@ -1,6 +1,9 @@
-Django>=6.0,<7.0
+# Django 5.2 LTS: última rama que soporta Python 3.10 (Plesk del curso).
+# Django 6 exige Python 3.12+; subir solo si el hosting lo ofrece.
+Django>=5.2,<6.0
 djangorestframework>=3.17
 django-cors-headers>=4.9
 Pillow>=10.0
 reportlab>=4.0
+whitenoise>=6.6
 coverage>=7.0
