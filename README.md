@@ -79,6 +79,7 @@ Sistema de gestión comercial (POS) para una florería MYPE, desarrollado con **
 - Caché compartida entre procesos (`DJANGO_CACHE_BACKEND=file` en producción) y vigencia máxima de 10 minutos para los ajustes, de modo que varios workers de Passenger no muestren datos desfasados.
 - Pruebas que verifican que el número de consultas se mantiene constante al ampliar el rango de fechas.
 - SQLite en modo **WAL** con `synchronous=NORMAL` y `timeout=20s`, para permitir lecturas concurrentes y evitar bloqueos al escribir.
+- Respaldo en caliente con verificación de integridad y rotación (`python manage.py respaldar_bd`), con copia opcional de `media/`.
 
 ### Calidad de código y patrones
 - **Decorator genérico de reportes:** `ReporteTablaBase` describe columnas, filas y resumen; `ReporteCSVDecorator` y `ReportePDFDecorator` añaden formatos sin tocar la lógica de cada reporte. Ventas usa además `ReporteTotalesDecorator`.
@@ -162,6 +163,7 @@ sistema-ventas-mype/
 │   ├── context_processors.py    # Perfil y configuración de tienda
 │   └── management/commands/
 │       ├── seed_data.py         # Generador de datos demo
+│       ├── respaldar_bd.py      # Respaldo de SQLite y media
 │       └── verificar_produccion.py  # Chequeo previo al despliegue
 │
 ├── dashboard/                   # Panel general con métricas y gráficos
@@ -209,7 +211,9 @@ sistema-ventas-mype/
 ├── media/                       # Archivos subidos (se crea al usar imágenes)
 ├── staticfiles/                 # Salida de collectstatic (producción)
 ├── logs/                        # Logs rotativos de Django (producción)
-├── var/cache/                   # Caché en disco (producción)
+├── var/                         # Datos generados en producción
+│   ├── cache/                   # Caché en disco
+│   └── respaldos/               # Copias de la base y de media/
 └── db.sqlite3                   # Base de datos local (no se versiona)
 ```
 
@@ -510,7 +514,7 @@ Estos valores se inyectan globalmente mediante `accounts.context_processors.stor
 python manage.py test
 ```
 
-La suite incluye **112 pruebas**: modelos, patrones (Strategy/Factory/Decorator/Repository), permisos por rol, integridad de stock, kardex, snapshots históricos y correlativos, exportaciones CSV/PDF de todos los reportes, presets de fechas, caché compartida, servido de media de respaldo, verificación de despliegue, protecciones del sembrado y pruebas de rendimiento que verifican un número constante de consultas por reporte.
+La suite incluye **115 pruebas**: modelos, patrones (Strategy/Factory/Decorator/Repository), permisos por rol, integridad de stock, kardex, snapshots históricos y correlativos, exportaciones CSV/PDF de todos los reportes, presets de fechas, caché compartida, respaldos, servido de media de respaldo, verificación de despliegue, protecciones del sembrado y pruebas de rendimiento que verifican un número constante de consultas por reporte.
 
 O por aplicación:
 
@@ -561,6 +565,21 @@ coverage report
 
 **Error de CSRF al entrar por otro host/puerto**
 - Agrega tu origen a `CSRF_TRUSTED_ORIGINS` en `config/settings.py`.
+
+**La aplicación responde 502/503 en Plesk**
+- Revisa `logs/django.log`; las causas habituales son `DJANGO_SECRET_KEY` ausente, `logs/` sin permisos o una ruta de base de datos inexistente.
+- Corrige y reinicia la aplicación desde el panel Python.
+
+**`database is locked`**
+- Confirma que SQLite está en modo WAL y en disco local (no NFS).
+- Comprueba que no haya copias de seguridad manuales leyendo el archivo.
+- `verificar_produccion` informa el modo y la integridad de la base.
+
+**El login devuelve 403 en producción**
+- `DJANGO_CSRF_TRUSTED_ORIGINS` debe incluir `https://` y el host exacto (con y sin `www` si usas ambos).
+
+**Las imágenes dan 404 en producción**
+- Configura el alias de Apache para `/media/` o define `DJANGO_SERVE_MEDIA=True` y reinicia la aplicación.
 
 ---
 
@@ -665,13 +684,36 @@ Comprueba desde el navegador que `https://tudominio.com/db.sqlite3` y `https://t
 
 ### 8. Respaldos
 
-Con WAL activo, usa la API de respaldo de SQLite en lugar de copiar el archivo a mano:
+La base usa WAL, así que **no copies `db.sqlite3` a mano**: dejarías fuera transacciones pendientes. Usa el comando incluido, que emplea la API de respaldo de SQLite y verifica la integridad de la copia:
 
 ```bash
-sqlite3 /ruta/privada/db.sqlite3 ".backup /ruta/privada/respaldos/db-$(date +%F).sqlite3"
+python manage.py respaldar_bd --conservar 14 --media
 ```
 
-Respalda también `media/` y conserva los logs de `logs/`.
+| Opción | Efecto |
+|---|---|
+| `--destino DIR` | Carpeta de salida (por defecto `var/respaldos/`) |
+| `--conservar N` | Mantiene las N copias más recientes (14 por defecto) |
+| `--media` | Añade un `.tar.gz` de `media/` |
+
+En Plesk, prográmalo a diario en **Tools & Settings → Scheduled Tasks**:
+
+```bash
+cd /var/www/vhosts/TU-DOMINIO/httpdocs && DJANGO_DB_PATH=/ruta/privada/db.sqlite3 \
+/var/www/vhosts/TU-DOMINIO/.virtualenvs/sistema-ventas/3.10/bin/python manage.py respaldar_bd --conservar 14
+```
+
+Si usas `DJANGO_DB_PATH` o `DJANGO_MEDIA_ROOT`, repítelos en la tarea: el cron de Plesk no siempre hereda las variables del panel Python.
+
+**Restaurar una copia:**
+
+1. Detén la aplicación en Plesk (Python → Stop).
+2. Aparta la base actual por si acaso.
+3. Copia la copia elegida sobre la ruta de `DJANGO_DB_PATH` (o `db.sqlite3`).
+4. Elimina los `db.sqlite3-wal` y `db.sqlite3-shm` antiguos.
+5. Inicia la aplicación y ejecuta `python manage.py verificar_produccion`.
+
+Respaldar `media/` con `--media` y conservar los logs de `logs/` (rotan solos: 5 MB por archivo, 5 archivos) completa la copia de seguridad.
 
 ### 9. Verificación después de desplegar
 
