@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n %}
+{% load l10n money %}
 
 {% block title %}Sales Report{% endblock %}
 
@@ -29,6 +29,12 @@
                 <a href="{% url 'sales_report' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
             </div>
         </form>
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+            <span class="small text-muted">Rangos rápidos:</span>
+            {% for preset in date_presets %}
+            <a class="btn btn-outline-secondary btn-sm" href="?{{ preset.query }}">{{ preset.label }}</a>
+            {% endfor %}
+        </div>
     </div>
 </div>
 
@@ -39,7 +45,7 @@
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(110,139,122,0.1);">
                     <i class="bi bi-currency-dollar fs-4" style="color:#6E8B7A;"></i>
                 </div>
-                <h3 class="fw-bold mb-1" style="color:#6E8B7A;">{{ summary.total_sales|default:0|floatformat:2 }}</h3>
+                <h3 class="fw-bold mb-1" style="color:#6E8B7A;">{{ summary.total_sales|default:0|money }}</h3>
                 <small class="text-muted">Total Sales</small>
             </div>
         </div>
@@ -61,7 +67,7 @@
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(192,140,136,0.1);">
                     <i class="bi bi-graph-up-arrow fs-4" style="color:#C08C88;"></i>
                 </div>
-                <h3 class="fw-bold mb-1" style="color:#C08C88;">{% if summary.total_count %}{{ summary.total_sales|default:0|floatformat:2 }}{% else %}0.00{% endif %}</h3>
+                <h3 class="fw-bold mb-1" style="color:#C08C88;">{% if summary.total_count %}{{ summary.total_sales|default:0|money }}{% else %}0.00{% endif %}</h3>
                 <small class="text-muted">Average Order Value</small>
             </div>
         </div>
@@ -101,7 +107,7 @@
                         <td>{{ sale.customer.full_name|default:"Walk-in" }}</td>
                         <td>{{ sale.created_at|date:"M d, Y H:i" }}</td>
                         <td><span class="badge bg-light text-dark">{{ sale.get_payment_method_display }}</span></td>
-                        <td class="text-end fw-bold">{{ sale.grand_total|floatformat:2 }}</td>
+                        <td class="text-end fw-bold">{{ sale.grand_total|money }}</td>
                         <td>
                             {% if sale.status == 'completed' %}
                             <span class="badge bg-success">Completed</span>

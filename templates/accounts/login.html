@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Iniciar Sesión - {% if store_settings %}{{ store_settings.store_name }}{% else %}Florería Bella Flor MYPE{% endif %}</title>
+    <title>Iniciar Sesión - Florería Bella Flor</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -330,25 +330,6 @@
             box-shadow: 0 14px 26px -10px rgba(78, 102, 87, 0.6);
         }
 
-        .floral-demo-box {
-            margin-top: 22px;
-            padding: 13px 16px;
-            border-radius: 12px;
-            background: #FBF8F3;
-            border: 1px dashed #E3D9CC;
-            font-size: 0.74rem;
-            color: #8A9189;
-            line-height: 1.9;
-        }
-        .floral-demo-box strong { color: #6D756E; font-weight: 500; }
-        .floral-demo-box code {
-            color: var(--petal);
-            background: rgba(201, 142, 136, 0.08);
-            padding: 1px 5px;
-            border-radius: 4px;
-            font-size: 0.72rem;
-        }
-
         .floral-auth-form-pane .form-check-input { border-color: var(--line); }
         .floral-auth-form-pane .form-check-input:checked {
             background-color: var(--sage);
@@ -428,7 +409,7 @@
                     <span>Gestión de florería</span>
                 </div>
                 <div class="floral-brand-title">
-                    {% if store_settings %}{{ store_settings.store_name }}{% else %}Florería Bella Flor{% endif %}
+                    Florería Bella Flor
                 </div>
                 <p class="floral-brand-desc">
                     Un espacio sereno para tus ventas, pedidos florales y existencias.
@@ -488,6 +469,7 @@
 
             <form method="post" class="login-form">
                 {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.GET.next }}">
                 <div class="mb-3">
                     <label for="id_username" class="form-label">Usuario</label>
                     <div class="floral-field">
@@ -525,13 +507,6 @@
                     <i class="bi bi-box-arrow-in-right me-2"></i>Ingresar al sistema
                 </button>
             </form>
-
-            <div class="floral-demo-box">
-                <strong>Accesos de prueba</strong><br>
-                <code>admin</code> / <code>admin123</code> &middot;
-                <code>manager</code> / <code>manager123</code> &middot;
-                <code>cashier</code> / <code>cashier123</code>
-            </div>
         </div>
     </div>
 

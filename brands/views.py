@@ -1,14 +1,14 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.views.decorators.http import require_POST
+from accounts.decorators import permission_required
 from .models import Brand
 from .forms import BrandForm
 
 
-@login_required
+@permission_required('has_inventory_access')
 def brand_list(request):
     queryset = Brand.objects.all()
 
@@ -30,7 +30,7 @@ def brand_list(request):
     return render(request, 'brands/brand_list.html', context)
 
 
-@login_required
+@permission_required('has_inventory_access')
 def brand_create(request):
     if request.method == 'POST':
         form = BrandForm(request.POST)
@@ -45,7 +45,7 @@ def brand_create(request):
     return render(request, 'brands/brand_form.html', {'form': form, 'title': 'Add Brand'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 def brand_edit(request, pk):
     brand = get_object_or_404(Brand, pk=pk)
     if request.method == 'POST':
@@ -61,7 +61,7 @@ def brand_edit(request, pk):
     return render(request, 'brands/brand_form.html', {'form': form, 'brand': brand, 'title': 'Edit Brand'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 @require_POST
 def brand_delete(request, pk):
     brand = get_object_or_404(Brand, pk=pk)

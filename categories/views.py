@@ -1,14 +1,14 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.views.decorators.http import require_POST
+from accounts.decorators import permission_required
 from .models import Category
 from .forms import CategoryForm
 
 
-@login_required
+@permission_required('has_inventory_access')
 def category_list(request):
     queryset = Category.objects.all()
 
@@ -30,7 +30,7 @@ def category_list(request):
     return render(request, 'categories/category_list.html', context)
 
 
-@login_required
+@permission_required('has_inventory_access')
 def category_create(request):
     if request.method == 'POST':
         form = CategoryForm(request.POST)
@@ -45,7 +45,7 @@ def category_create(request):
     return render(request, 'categories/category_form.html', {'form': form, 'title': 'Add Category'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 def category_edit(request, pk):
     category = get_object_or_404(Category, pk=pk)
     if request.method == 'POST':
@@ -61,7 +61,7 @@ def category_edit(request, pk):
     return render(request, 'categories/category_form.html', {'form': form, 'category': category, 'title': 'Edit Category'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 @require_POST
 def category_delete(request, pk):
     category = get_object_or_404(Category, pk=pk)

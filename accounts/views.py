@@ -6,7 +6,10 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.utils.http import url_has_allowed_host_and_scheme
+from mype_core.infrastructure.django_repos import DjangoAuditRepository
 from .forms import UserLoginForm, UserForm, ProfileForm
+from .models import AuditLog, StoreSettings
 
 User = get_user_model()
 
@@ -20,8 +23,14 @@ def login_view(request):
             user = form.get_user()
             login(request, user)
             messages.success(request, f'Welcome back, {user.get_full_name() or user.username}!')
-            next_url = request.GET.get('next', 'home')
-            return redirect(next_url)
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
+            return redirect('home')
         else:
             messages.error(request, 'Invalid username or password.')
     else:
@@ -97,7 +106,6 @@ def user_create(request):
         form = UserForm(request.POST)
         if form.is_valid():
             new_user = form.save()
-            from mype_core.infrastructure.django_repos import DjangoAuditRepository
             DjangoAuditRepository().registrar(
                 request.user,
                 accion='CREATE_USER',
@@ -151,7 +159,6 @@ def settings_view(request):
         messages.error(request, 'You do not have permission.')
         return redirect('home')
 
-    from .models import StoreSettings
     store_settings = StoreSettings.load()
 
     if request.method == 'POST':
@@ -189,6 +196,5 @@ def audit_log_view(request):
     if not request.user.has_user_management_access():
         messages.error(request, 'No tiene permisos para ver la auditoría.')
         return redirect('home')
-    from .models import AuditLog
     logs = AuditLog.objects.select_related('user').all()[:200]
     return render(request, 'accounts/audit_log.html', {'logs': logs})

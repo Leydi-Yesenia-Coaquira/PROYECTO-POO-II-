@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Products{% endblock %}
 
@@ -99,7 +100,7 @@
               <td class="fw-semibold">{{ product.name }}</td>
               <td><code>{{ product.sku }}</code></td>
               <td>{{ product.category }}</td>
-              <td class="fw-semibold">{{ product.selling_price|floatformat:2 }}</td>
+              <td class="fw-semibold">{{ product.selling_price|money }}</td>
               <td>
                 {% if product.stock_quantity == 0 %}
                 <span class="badge bg-danger">Out of Stock</span>

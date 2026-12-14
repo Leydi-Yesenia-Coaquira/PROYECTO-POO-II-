@@ -1,85 +1,125 @@
-from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
-from django.db.models import Sum, Count, F, Q
-from django.utils import timezone
-from datetime import datetime, timedelta
+﻿from datetime import timedelta
+from decimal import Decimal
 
+from django.db.models import Count, F, Max, Q, Sum
+from django.db.models.functions import TruncDate
+from django.http import Http404, HttpResponse
+from django.shortcuts import render
+from django.utils import timezone
+
+from accounts.decorators import permission_required
+from accounts.models import StoreSettings
+from customers.models import Customer
 from mype_core.patterns.decorator import (
+    ColumnaReporte,
     ReporteCSVDecorator,
     ReportePDFDecorator,
+    ReporteTablaBase,
     ReporteTotalesDecorator,
     ReporteVentasBase,
 )
+from mype_core.utils import parse_fecha, presets_de_fechas, rango_de_fechas
+from products.models import Product
+from sales.models import Sale, SaleItem
 
 
 def _parse_date(date_str, default=None):
-    if not date_str:
-        return default
-    try:
-        return datetime.strptime(date_str, '%Y-%m-%d').date()
-    except (ValueError, TypeError):
-        return default
+    return parse_fecha(date_str, default)
 
 
-@login_required
-def sales_report(request):
+def _rango_del_request(request, dias=30):
+    """Obtiene un rango de fechas válido y ordenado desde el querystring."""
     today = timezone.now().date()
-    date_from = _parse_date(request.GET.get('date_from'), today - timedelta(days=30))
+    date_from = _parse_date(
+        request.GET.get('date_from'), today - timedelta(days=dias)
+    )
     date_to = _parse_date(request.GET.get('date_to'), today)
+    if date_from > date_to:
+        date_from, date_to = date_to, date_from
+    return date_from, date_to
 
-    from sales.models import Sale
-    sales = Sale.objects.filter(
-        created_at__date__gte=date_from,
-        created_at__date__lte=date_to,
-    ).select_related('customer', 'cashier')
 
-    summary = sales.filter(status='completed').aggregate(
+def _respuesta_export(componente, nombre_archivo, formato):
+    """Envuelve un reporte con el decorador CSV/PDF y arma la respuesta HTTP."""
+    if formato == 'csv':
+        contenido = ReporteCSVDecorator(componente).exportar()
+        content_type = 'text/csv; charset=utf-8'
+        extension = 'csv'
+    elif formato == 'pdf':
+        contenido = ReportePDFDecorator(componente).exportar()
+        content_type = 'application/pdf'
+        extension = 'pdf'
+    else:
+        raise Http404('Formato de exportación no soportado.')
+
+    response = HttpResponse(contenido, content_type=content_type)
+    response['Content-Disposition'] = (
+        f'attachment; filename="{nombre_archivo}.{extension}"'
+    )
+    return response
+
+
+# ==============================================================================
+# VENTAS
+# ==============================================================================
+
+@permission_required('has_reports_access')
+def sales_report(request):
+    date_from, date_to = _rango_del_request(request)
+    inicio, fin = rango_de_fechas(date_from, date_to)
+
+    sales = Sale.objects.filter(created_at__gte=inicio, created_at__lt=fin)
+    completed = sales.filter(status='completed')
+
+    summary = completed.aggregate(
         total_sales=Sum('grand_total'),
         total_count=Count('id'),
         total_discount=Sum('discount_amount'),
         total_tax=Sum('tax_amount'),
     )
 
+    # Una sola consulta agrupada por día en lugar de 2 consultas por día.
+    filas_diarias = (
+        completed.annotate(day=TruncDate('created_at'))
+        .values('day')
+        .annotate(total=Sum('grand_total'), count=Count('id'))
+    )
+    totales_por_dia = {
+        fila['day']: (fila['total'] or 0, fila['count'] or 0)
+        for fila in filas_diarias
+    }
+
     daily_sales = []
     current = date_from
     while current <= date_to:
-        day_total = sales.filter(
-            created_at__date=current, status='completed'
-        ).aggregate(total=Sum('grand_total'))['total'] or 0
-        day_count = sales.filter(
-            created_at__date=current, status='completed'
-        ).count()
+        total_dia, cantidad_dia = totales_por_dia.get(current, (0, 0))
         daily_sales.append({
             'date': current,
-            'total': day_total,
-            'count': day_count,
+            'total': total_dia,
+            'count': cantidad_dia,
         })
         current += timedelta(days=1)
 
     context = {
-        'sales': sales[:100],
+        'sales': sales.select_related('customer', 'cashier').order_by('-created_at')[:100],
         'summary': summary,
         'daily_sales': daily_sales,
         'date_from': date_from,
         'date_to': date_to,
+        'date_presets': presets_de_fechas(params=request.GET),
     }
     return render(request, 'reports/sales_report.html', context)
 
 
 def _construir_reporte_ventas(request):
-    today = timezone.now().date()
-    date_from = _parse_date(request.GET.get('date_from'), today - timedelta(days=30))
-    date_to = _parse_date(request.GET.get('date_to'), today)
-
-    from accounts.models import StoreSettings
-    from sales.models import Sale
+    date_from, date_to = _rango_del_request(request)
+    inicio, fin = rango_de_fechas(date_from, date_to)
 
     st = StoreSettings.load()
     sales = Sale.objects.filter(
-        created_at__date__gte=date_from,
-        created_at__date__lte=date_to,
-    ).select_related('customer', 'cashier')
+        created_at__gte=inicio,
+        created_at__lt=fin,
+    ).select_related('customer', 'cashier').order_by('created_at')
 
     filas = [
         {
@@ -100,7 +140,7 @@ def _construir_reporte_ventas(request):
     return ReporteTotalesDecorator(base), date_from, date_to
 
 
-@login_required
+@permission_required('has_reports_access')
 def sales_report_export_csv(request):
     reporte_con_totales, date_from, date_to = _construir_reporte_ventas(request)
     contenido = ReporteCSVDecorator(reporte_con_totales).exportar()
@@ -109,7 +149,7 @@ def sales_report_export_csv(request):
     return response
 
 
-@login_required
+@permission_required('has_reports_access')
 def sales_report_export_pdf(request):
     reporte_con_totales, date_from, date_to = _construir_reporte_ventas(request)
     contenido = ReportePDFDecorator(reporte_con_totales).exportar()
@@ -118,47 +158,102 @@ def sales_report_export_pdf(request):
     return response
 
 
-@login_required
-def product_report(request):
-    from products.models import Product
-    from sales.models import SaleItem
+# ==============================================================================
+# PRODUCTOS
+# ==============================================================================
 
-    products = Product.objects.filter(is_active=True).select_related('category', 'brand')
-
-    query = request.GET.get('q', '').strip()
+def _productos_con_metricas(query=''):
+    productos = (
+        Product.objects.filter(is_active=True)
+        .select_related('category', 'brand')
+        .annotate(
+            total_sold=Sum(
+                'sale_items__quantity',
+                filter=Q(sale_items__sale__status='completed'),
+            ),
+            total_revenue=Sum(
+                'sale_items__total',
+                filter=Q(sale_items__sale__status='completed'),
+            ),
+        )
+    )
     if query:
-        products = products.filter(
+        productos = productos.filter(
             Q(name__icontains=query) | Q(sku__icontains=query)
         )
+    return productos.order_by(F('total_sold').desc(nulls_last=True), 'name')
 
-    product_stats = []
-    for product in products:
-        stats = SaleItem.objects.filter(
-            product=product, sale__status='completed'
-        ).aggregate(
-            total_sold=Sum('quantity'),
-            total_revenue=Sum('total'),
-        )
-        product_stats.append({
+
+@permission_required('has_reports_access')
+def product_report(request):
+    query = request.GET.get('q', '').strip()
+    products = _productos_con_metricas(query)[:100]
+
+    product_stats = [
+        {
             'product': product,
-            'total_sold': stats['total_sold'] or 0,
-            'total_revenue': stats['total_revenue'] or 0,
-        })
-
-    product_stats.sort(key=lambda x: x['total_sold'], reverse=True)
+            'total_sold': product.total_sold or 0,
+            'total_revenue': product.total_revenue or 0,
+        }
+        for product in products
+    ]
 
     context = {
-        'product_stats': product_stats[:100],
+        'product_stats': product_stats,
         'query': query,
     }
     return render(request, 'reports/product_report.html', context)
 
 
-@login_required
-def inventory_report(request):
-    from products.models import Product
-    from django.db.models import F
+@permission_required('has_reports_access')
+def product_report_export(request, formato):
+    query = request.GET.get('q', '').strip()
+    productos = _productos_con_metricas(query)
 
+    filas = []
+    unidades = 0
+    ingresos = Decimal('0.00')
+    for producto in productos:
+        vendidos = producto.total_sold or 0
+        recaudado = producto.total_revenue or Decimal('0.00')
+        unidades += vendidos
+        ingresos += recaudado
+        filas.append({
+            'producto': producto.name,
+            'sku': producto.sku,
+            'vendidos': vendidos,
+            'ingresos': recaudado,
+            'stock': producto.stock_quantity,
+        })
+
+    resumen = {
+        'total_productos': len(filas),
+        'unidades_vendidas': unidades,
+        'ingresos_totales': ingresos,
+    }
+    columnas = (
+        ColumnaReporte('producto', 'Producto', ancho_mm=58, max_caracteres=42),
+        ColumnaReporte('sku', 'SKU', ancho_mm=30, max_caracteres=18),
+        ColumnaReporte('vendidos', 'Vendidos', tipo='entero', ancho_mm=22),
+        ColumnaReporte('ingresos', 'Ingresos', tipo='moneda', ancho_mm=28),
+        ColumnaReporte('stock', 'Stock', tipo='entero', ancho_mm=20),
+    )
+    base = ReporteTablaBase(
+        filas=filas,
+        columnas=columnas,
+        titulo='Reporte de Productos MYPE',
+        moneda=StoreSettings.load().currency,
+        resumen=resumen,
+    )
+    return _respuesta_export(base, 'reporte_productos', formato)
+
+
+# ==============================================================================
+# INVENTARIO
+# ==============================================================================
+
+@permission_required('has_reports_access')
+def inventory_report(request):
     products = Product.objects.filter(is_active=True).select_related('category', 'brand')
 
     total_products = products.count()
@@ -187,90 +282,250 @@ def inventory_report(request):
     return render(request, 'reports/inventory_report.html', context)
 
 
-@login_required
-def customer_report(request):
-    from customers.models import Customer
-    from sales.models import Sale
+@permission_required('has_reports_access')
+def inventory_report_export(request, formato):
+    productos = Product.objects.filter(is_active=True).select_related('category')
 
-    customers = Customer.objects.filter(is_active=True)
-
-    query = request.GET.get('q', '').strip()
-    if query:
-        customers = customers.filter(
-            Q(full_name__icontains=query) | Q(phone__icontains=query)
-        )
-
-    customer_stats = []
-    for customer in customers:
-        sales = Sale.objects.filter(customer=customer, status='completed')
-        stats = sales.aggregate(
-            total_purchases=Count('id'),
-            total_spending=Sum('grand_total'),
-        )
-        last_sale = sales.order_by('-created_at').first()
-        customer_stats.append({
-            'customer': customer,
-            'total_purchases': stats['total_purchases'] or 0,
-            'total_spending': stats['total_spending'] or 0,
-            'last_purchase': last_sale.created_at if last_sale else None,
+    filas = []
+    valor_stock = Decimal('0.00')
+    agotados = 0
+    bajo_stock = 0
+    for producto in productos:
+        valor = producto.stock_quantity * producto.purchase_price
+        valor_stock += valor
+        if producto.stock_quantity <= 0:
+            agotados += 1
+        elif producto.stock_quantity <= producto.minimum_stock:
+            bajo_stock += 1
+        filas.append({
+            'producto': producto.name,
+            'categoria': producto.category.name if producto.category else '-',
+            'stock': producto.stock_quantity,
+            'minimo': producto.minimum_stock,
+            'costo': producto.purchase_price,
+            'valor': valor,
         })
 
-    customer_stats.sort(key=lambda x: x['total_spending'], reverse=True)
+    resumen = {
+        'total_productos': len(filas),
+        'valor_stock': valor_stock,
+        'productos_agotados': agotados,
+        'productos_bajo_stock': bajo_stock,
+    }
+    columnas = (
+        ColumnaReporte('producto', 'Producto', ancho_mm=54, max_caracteres=40),
+        ColumnaReporte('categoria', 'Categoría', ancho_mm=30, max_caracteres=20),
+        ColumnaReporte('stock', 'Stock', tipo='entero', ancho_mm=18),
+        ColumnaReporte('minimo', 'Mínimo', tipo='entero', ancho_mm=18),
+        ColumnaReporte('costo', 'Costo', tipo='moneda', ancho_mm=24),
+        ColumnaReporte('valor', 'Valor', tipo='moneda', ancho_mm=26),
+    )
+    base = ReporteTablaBase(
+        filas=filas,
+        columnas=columnas,
+        titulo='Reporte de Inventario MYPE',
+        moneda=StoreSettings.load().currency,
+        resumen=resumen,
+    )
+    return _respuesta_export(base, 'reporte_inventario', formato)
+
+
+# ==============================================================================
+# CLIENTES
+# ==============================================================================
+
+def _clientes_con_metricas(query=''):
+    clientes = Customer.objects.filter(is_active=True).annotate(
+        purchases_agg=Count('sales', filter=Q(sales__status='completed')),
+        spending_agg=Sum('sales__grand_total', filter=Q(sales__status='completed')),
+        last_purchase_agg=Max('sales__created_at', filter=Q(sales__status='completed')),
+    )
+    if query:
+        clientes = clientes.filter(
+            Q(full_name__icontains=query) | Q(phone__icontains=query)
+        )
+    return clientes.order_by(
+        F('spending_agg').desc(nulls_last=True), 'full_name'
+    )
+
+
+@permission_required('has_reports_access')
+def customer_report(request):
+    query = request.GET.get('q', '').strip()
+    customers = _clientes_con_metricas(query)[:100]
+
+    customer_stats = [
+        {
+            'customer': customer,
+            'total_purchases': customer.purchases_agg or 0,
+            'total_spending': customer.spending_agg or 0,
+            'last_purchase': customer.last_purchase_agg,
+        }
+        for customer in customers
+    ]
 
     context = {
-        'customer_stats': customer_stats[:100],
+        'customer_stats': customer_stats,
         'query': query,
     }
     return render(request, 'reports/customer_report.html', context)
 
 
-@login_required
-def profit_report(request):
-    today = timezone.now().date()
-    date_from = _parse_date(request.GET.get('date_from'), today - timedelta(days=30))
-    date_to = _parse_date(request.GET.get('date_to'), today)
+@permission_required('has_reports_access')
+def customer_report_export(request, formato):
+    query = request.GET.get('q', '').strip()
+    clientes = _clientes_con_metricas(query)
 
-    from sales.models import Sale, SaleItem
+    filas = []
+    compras = 0
+    gasto = Decimal('0.00')
+    for cliente in clientes:
+        compras_cliente = cliente.purchases_agg or 0
+        gasto_cliente = cliente.spending_agg or Decimal('0.00')
+        compras += compras_cliente
+        gasto += gasto_cliente
+        documento = '-'
+        if cliente.document_number:
+            documento = f'{cliente.document_type}: {cliente.document_number}'
+        filas.append({
+            'cliente': cliente.full_name,
+            'documento': documento,
+            'compras': compras_cliente,
+            'gasto': gasto_cliente,
+            'ultima': (
+                cliente.last_purchase_agg.strftime('%Y-%m-%d')
+                if cliente.last_purchase_agg else '-'
+            ),
+        })
+
+    resumen = {
+        'total_clientes': len(filas),
+        'compras_totales': compras,
+        'gasto_total': gasto,
+    }
+    columnas = (
+        ColumnaReporte('cliente', 'Cliente', ancho_mm=56, max_caracteres=40),
+        ColumnaReporte('documento', 'Documento', ancho_mm=38, max_caracteres=24),
+        ColumnaReporte('compras', 'Compras', tipo='entero', ancho_mm=20),
+        ColumnaReporte('gasto', 'Gasto', tipo='moneda', ancho_mm=28),
+        ColumnaReporte('ultima', 'Última compra', ancho_mm=28),
+    )
+    base = ReporteTablaBase(
+        filas=filas,
+        columnas=columnas,
+        titulo='Reporte de Clientes MYPE',
+        moneda=StoreSettings.load().currency,
+        resumen=resumen,
+    )
+    return _respuesta_export(base, 'reporte_clientes', formato)
+
+
+# ==============================================================================
+# RENTABILIDAD
+# ==============================================================================
+
+def _datos_rentabilidad(date_from, date_to):
+    inicio, fin = rango_de_fechas(date_from, date_to)
 
     completed_sales = Sale.objects.filter(
         status='completed',
-        created_at__date__gte=date_from,
-        created_at__date__lte=date_to,
+        created_at__gte=inicio,
+        created_at__lt=fin,
+    )
+    completed_items = SaleItem.objects.filter(
+        sale__status='completed',
+        sale__created_at__gte=inicio,
+        sale__created_at__lt=fin,
     )
 
     total_revenue = completed_sales.aggregate(total=Sum('grand_total'))['total'] or 0
-    total_cost = SaleItem.objects.filter(
-        sale__in=completed_sales
-    ).aggregate(
-        total=Sum(F('product__purchase_price') * F('quantity'))
+    total_cost = completed_items.aggregate(
+        total=Sum(F('unit_cost') * F('quantity'))
     )['total'] or 0
-    total_profit = total_revenue - total_cost
+
+    # Dos consultas agrupadas por día en lugar de 3 por cada día del rango.
+    ingresos_por_dia = {
+        fila['day']: fila['total'] or 0
+        for fila in (
+            completed_sales.annotate(day=TruncDate('created_at'))
+            .values('day')
+            .annotate(total=Sum('grand_total'))
+        )
+    }
+    costos_por_dia = {
+        fila['day']: fila['total'] or 0
+        for fila in (
+            completed_items.annotate(day=TruncDate('sale__created_at'))
+            .values('day')
+            .annotate(total=Sum(F('unit_cost') * F('quantity')))
+        )
+    }
 
     daily_profit = []
     current = date_from
     while current <= date_to:
-        day_sales = completed_sales.filter(created_at__date=current)
-        day_revenue = day_sales.aggregate(total=Sum('grand_total'))['total'] or 0
-        day_cost = SaleItem.objects.filter(
-            sale__in=day_sales
-        ).aggregate(
-            total=Sum(F('product__purchase_price') * F('quantity'))
-        )['total'] or 0
-        day_profit = day_revenue - day_cost
+        day_revenue = ingresos_por_dia.get(current, 0)
+        day_cost = costos_por_dia.get(current, 0)
         daily_profit.append({
             'date': current,
             'revenue': day_revenue,
             'cost': day_cost,
-            'profit': day_profit,
+            'profit': day_revenue - day_cost,
         })
         current += timedelta(days=1)
 
-    context = {
+    return {
         'total_revenue': total_revenue,
         'total_cost': total_cost,
-        'total_profit': total_profit,
+        'total_profit': total_revenue - total_cost,
         'daily_profit': daily_profit,
+    }
+
+
+@permission_required('has_reports_access')
+def profit_report(request):
+    date_from, date_to = _rango_del_request(request)
+    context = _datos_rentabilidad(date_from, date_to)
+    context.update({
         'date_from': date_from,
         'date_to': date_to,
-    }
+        'date_presets': presets_de_fechas(params=request.GET),
+    })
     return render(request, 'reports/profit_report.html', context)
+
+
+@permission_required('has_reports_access')
+def profit_report_export(request, formato):
+    date_from, date_to = _rango_del_request(request)
+    datos = _datos_rentabilidad(date_from, date_to)
+
+    filas = [
+        {
+            'fecha': fila['date'],
+            'ingresos': fila['revenue'],
+            'costo': fila['cost'],
+            'ganancia': fila['profit'],
+        }
+        for fila in datos['daily_profit']
+    ]
+    resumen = {
+        'ingresos': datos['total_revenue'],
+        'costo': datos['total_cost'],
+        'ganancia': datos['total_profit'],
+    }
+    columnas = (
+        ColumnaReporte('fecha', 'Fecha', ancho_mm=40),
+        ColumnaReporte('ingresos', 'Ingresos', tipo='moneda', ancho_mm=42),
+        ColumnaReporte('costo', 'Costo', tipo='moneda', ancho_mm=42),
+        ColumnaReporte('ganancia', 'Ganancia', tipo='moneda', ancho_mm=42),
+    )
+    base = ReporteTablaBase(
+        filas=filas,
+        columnas=columnas,
+        titulo=f'Reporte de Rentabilidad MYPE ({date_from} a {date_to})',
+        moneda=StoreSettings.load().currency,
+        resumen=resumen,
+    )
+    return _respuesta_export(
+        base, f'reporte_rentabilidad_{date_from}_{date_to}', formato
+    )

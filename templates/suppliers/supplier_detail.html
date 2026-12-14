@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}{{ supplier.company_name }} - Supplier Detail{% endblock %}
 
@@ -106,7 +107,7 @@
                   <td class="fw-semibold">{{ product.name }}</td>
                   <td><code>{{ product.sku }}</code></td>
                   <td>{{ product.category|default:"-" }}</td>
-                  <td>{{ product.purchase_price|floatformat:2 }}</td>
+                  <td>{{ product.purchase_price|money }}</td>
                   <td>{{ product.stock_quantity }}</td>
                   <td>
                     {% if product.stock_quantity == 0 %}

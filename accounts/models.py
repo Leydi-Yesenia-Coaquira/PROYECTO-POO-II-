@@ -1,6 +1,14 @@
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.core.cache import cache
+from django.db import IntegrityError, models, transaction
+from django.db.models.signals import post_delete, post_save
 from django.core.validators import RegexValidator
+from django.dispatch import receiver
+
+
+STORE_SETTINGS_CACHE_KEY = 'accounts.store_settings'
+STORE_SETTINGS_CACHE_TTL = getattr(settings, 'STORE_SETTINGS_CACHE_TTL', 600)
 
 
 class User(AbstractUser):
@@ -33,6 +41,10 @@ class User(AbstractUser):
         return self.role in ('admin', 'manager')
 
     def has_purchase_access(self):
+        return self.role in ('admin', 'manager')
+
+    def has_sale_management_access(self):
+        """Permite confirmar o anular ventas ya registradas."""
         return self.role in ('admin', 'manager')
 
     def has_user_management_access(self):
@@ -69,8 +81,23 @@ class StoreSettings(models.Model):
 
     @classmethod
     def load(cls):
+        """Devuelve la configuración cacheada para no consultarla en cada request.
+
+        El TTL acota el desfase cuando la caché no es compartida entre procesos
+        (por ejemplo, LocMemCache con varios workers de Passenger).
+        """
+        cached = cache.get(STORE_SETTINGS_CACHE_KEY)
+        if cached is not None:
+            return cached
         obj, _ = cls.objects.get_or_create(pk=1)
+        cache.set(STORE_SETTINGS_CACHE_KEY, obj, STORE_SETTINGS_CACHE_TTL)
         return obj
+
+
+@receiver(post_save, sender=StoreSettings)
+@receiver(post_delete, sender=StoreSettings)
+def _invalidar_cache_store_settings(sender, **kwargs):
+    cache.delete(STORE_SETTINGS_CACHE_KEY)
 
 
 class AuditLog(models.Model):
@@ -86,3 +113,49 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"[{self.action}] {self.entity_type} #{self.entity_id}"
+
+
+class DocumentSequence(models.Model):
+    """Contador de correlativos por prefijo y año, actualizado de forma atómica."""
+
+    prefix = models.CharField(max_length=20)
+    year = models.PositiveIntegerField()
+    last_number = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('prefix', 'year')]
+        ordering = ['prefix', 'year']
+
+    def __str__(self):
+        return f'{self.prefix}-{self.year}: {self.last_number:06d}'
+
+
+def siguiente_correlativo(prefix, year, max_existente=0):
+    """Devuelve el siguiente número de la secuencia evitando duplicados.
+
+    Si la secuencia aún no existe, arranca desde ``max_existente`` para no
+    repetir comprobantes creados antes de incorporar este contador.
+    """
+    for _ in range(5):
+        try:
+            with transaction.atomic():
+                seq = (
+                    DocumentSequence.objects.select_for_update()
+                    .filter(prefix=prefix, year=year)
+                    .first()
+                )
+                if seq is None:
+                    seq = DocumentSequence.objects.create(
+                        prefix=prefix,
+                        year=year,
+                        last_number=max_existente + 1,
+                    )
+                    return seq.last_number
+                seq.last_number = max(seq.last_number, max_existente) + 1
+                seq.save(update_fields=['last_number', 'updated_at'])
+                return seq.last_number
+        except IntegrityError:
+            # Otra petición creó la misma secuencia; se reintenta sobre ella.
+            continue
+    raise IntegrityError(f'No se pudo generar el correlativo para {prefix}-{year}.')

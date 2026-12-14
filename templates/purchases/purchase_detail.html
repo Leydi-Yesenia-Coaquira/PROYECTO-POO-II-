@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Purchase {{ purchase.purchase_number }}{% endblock %}
 
@@ -89,12 +90,12 @@
                         <tbody>
                             {% for item in items %}
                             <tr>
-                                <td class="fw-semibold">{{ item.product.name }}</td>
+                                <td class="fw-semibold">{{ item.product_name|default:item.product.name }}</td>
                                 <td class="text-center">{{ item.quantity }}</td>
-                                <td class="text-end">{{ item.unit_price|floatformat:2 }}</td>
+                                <td class="text-end">{{ item.unit_price|money }}</td>
                                 <td class="text-end">{{ item.discount }}%</td>
                                 <td class="text-end">{{ item.tax_rate }}%</td>
-                                <td class="text-end fw-bold">{{ item.total|floatformat:2 }}</td>
+                                <td class="text-end fw-bold">{{ item.total|money }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -112,20 +113,20 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Subtotal</span>
-                    <strong>{{ purchase.subtotal|floatformat:2 }}</strong>
+                    <strong>{{ purchase.subtotal|money }}</strong>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Discount</span>
-                    <strong class="text-danger">-{{ purchase.discount_amount|floatformat:2 }}</strong>
+                    <strong class="text-danger">-{{ purchase.discount_amount|money }}</strong>
                 </div>
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-muted">Tax</span>
-                    <strong>{{ purchase.tax_amount|floatformat:2 }}</strong>
+                    <strong>{{ purchase.tax_amount|money }}</strong>
                 </div>
                 <hr>
                 <div class="d-flex justify-content-between">
                     <span class="fs-6 fw-bold">Grand Total</span>
-                    <span class="fs-5 fw-bold" style="color:#C08C88;">{{ purchase.grand_total|floatformat:2 }}</span>
+                    <span class="fs-5 fw-bold" style="color:#C08C88;">{{ purchase.grand_total|money }}</span>
                 </div>
             </div>
         </div>

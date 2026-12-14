@@ -1,14 +1,16 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import F, Q
+from accounts.decorators import permission_required
+from categories.models import Category
+from mype_core.infrastructure.django_repos import DjangoAuditRepository
 from products.models import Product
 from .models import StockAdjustment
 from .forms import StockAdjustmentForm
 
 
-@login_required
+@permission_required('has_inventory_access')
 def inventory_list(request):
     queryset = Product.objects.select_related('category', 'brand').filter(is_active=True)
 
@@ -28,17 +30,14 @@ def inventory_list(request):
         queryset = queryset.filter(stock_quantity=0)
     elif stock_status == 'low_stock':
         queryset = queryset.filter(stock_quantity__gt=0)
-        from django.db.models import F
         queryset = queryset.filter(stock_quantity__lte=F('minimum_stock'))
     elif stock_status == 'in_stock':
-        from django.db.models import F
         queryset = queryset.filter(stock_quantity__gt=F('minimum_stock'))
 
     paginator = Paginator(queryset, 20)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    from categories.models import Category
     context = {
         'page_obj': page_obj,
         'query': query,
@@ -49,7 +48,7 @@ def inventory_list(request):
     return render(request, 'inventory/inventory_list.html', context)
 
 
-@login_required
+@permission_required('has_inventory_access')
 def stock_adjustment(request, pk):
     product = get_object_or_404(Product, pk=pk)
 
@@ -61,7 +60,6 @@ def stock_adjustment(request, pk):
             adjustment = form.save(commit=False)
             adjustment.adjusted_by = request.user
             adjustment.save()
-            from mype_core.infrastructure.django_repos import DjangoAuditRepository
             DjangoAuditRepository().registrar(
                 request.user,
                 accion='STOCK_ADJUSTMENT',

@@ -1,6 +1,7 @@
 """Patrón Decorator: extensión apilable de reportes (CSV, PDF, Totales) y cargos sobre ventas."""
 import csv
 from abc import ABC, abstractmethod
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 from io import BytesIO, StringIO
 from typing import Any
@@ -69,6 +70,75 @@ class EmpaqueRegaloDecorator(MontoVentaDecorator):
 # 2. DECORADORES DE REPORTES (ReporteBase + Totales + CSV + PDF)
 # ==============================================================================
 
+@dataclass(frozen=True)
+class ColumnaReporte:
+    """Define cómo se muestra y exporta una columna de cualquier reporte."""
+
+    clave: str
+    titulo: str
+    tipo: str = 'texto'  # texto | moneda | entero
+    ancho_mm: float = 24.0
+    max_caracteres: int | None = None
+
+
+COLUMNAS_VENTAS = (
+    ColumnaReporte('numero', 'Comprobante', ancho_mm=28),
+    ColumnaReporte('tipo', 'Tipo', ancho_mm=18, max_caracteres=10),
+    ColumnaReporte('cliente', 'Cliente', ancho_mm=32, max_caracteres=20),
+    ColumnaReporte('fecha', 'Fecha', ancho_mm=27),
+    ColumnaReporte('pago', 'Pago', ancho_mm=22, max_caracteres=12),
+    ColumnaReporte('descuento', 'Descuento', tipo='moneda', ancho_mm=18),
+    ColumnaReporte('total', 'Total', tipo='moneda', ancho_mm=20),
+    ColumnaReporte('estado', 'Estado', ancho_mm=17, max_caracteres=12),
+)
+
+ETIQUETAS_RESUMEN = {
+    'cantidad_ventas': 'Ventas completadas',
+    'total_descuentos': 'Total descuentos',
+    'total_vendido': 'Total vendido',
+    'ticket_promedio': 'Ticket promedio',
+    'total_productos': 'Total productos',
+    'unidades_vendidas': 'Unidades vendidas',
+    'ingresos_totales': 'Ingresos totales',
+    'total_clientes': 'Total clientes',
+    'compras_totales': 'Compras completadas',
+    'gasto_total': 'Gasto total',
+    'valor_stock': 'Valor del stock',
+    'productos_agotados': 'Productos agotados',
+    'productos_bajo_stock': 'Productos bajo stock',
+    'ingresos': 'Ingresos',
+    'costo': 'Costo',
+    'ganancia': 'Ganancia',
+}
+
+
+def _formatear_valor(valor: Any, columna: ColumnaReporte) -> str:
+    if valor is None:
+        return ''
+    if columna.tipo == 'moneda':
+        return f"{Decimal(str(valor)):.2f}"
+    if columna.tipo == 'entero':
+        return str(int(valor))
+    texto = str(valor)
+    if columna.max_caracteres:
+        texto = texto[:columna.max_caracteres]
+    return texto
+
+
+def _iterar_resumen(resumen: Any):
+    if isinstance(resumen, dict):
+        for clave, valor in resumen.items():
+            yield ETIQUETAS_RESUMEN.get(clave, clave.replace('_', ' ').capitalize()), valor
+    else:
+        yield from resumen
+
+
+def _formatear_resumen(valor: Any) -> str:
+    if isinstance(valor, Decimal):
+        return f'{valor:.2f}'
+    return str(valor)
+
+
 class ReporteComponente(ABC):
     """Interfaz común para reportes base y sus decoradores."""
 
@@ -81,7 +151,39 @@ class ReporteComponente(ABC):
         """Genera la representación final del reporte."""
 
 
-class ReporteVentasBase(ReporteComponente):
+class ReporteTablaBase(ReporteComponente):
+    """Reporte genérico de tabla reutilizable por cualquier módulo."""
+
+    def __init__(
+        self,
+        *,
+        filas: list[dict[str, Any]],
+        columnas: tuple[ColumnaReporte, ...] | list[ColumnaReporte],
+        titulo: str = 'Reporte',
+        moneda: str = 'PEN',
+        resumen: dict[str, Any] | None = None,
+    ) -> None:
+        self._filas = filas
+        self._columnas = list(columnas)
+        self._titulo = titulo
+        self._moneda = moneda
+        self._resumen = resumen or {}
+
+    def generar_datos(self) -> dict[str, Any]:
+        return {
+            'titulo': self._titulo,
+            'moneda': self._moneda,
+            'columnas': [columna.titulo for columna in self._columnas],
+            'columnas_def': [asdict(columna) for columna in self._columnas],
+            'filas': list(self._filas),
+            'resumen': dict(self._resumen),
+        }
+
+    def exportar(self) -> dict[str, Any]:
+        return self.generar_datos()
+
+
+class ReporteVentasBase(ReporteTablaBase):
     """Genera un listado estructurado de ventas en memoria."""
 
     def __init__(
@@ -90,21 +192,12 @@ class ReporteVentasBase(ReporteComponente):
         titulo: str = 'Reporte de Ventas MYPE',
         moneda: str = 'PEN',
     ) -> None:
-        self._filas = filas
-        self._titulo = titulo
-        self._moneda = moneda
-
-    def generar_datos(self) -> dict[str, Any]:
-        return {
-            'titulo': self._titulo,
-            'moneda': self._moneda,
-            'columnas': ['Comprobante', 'Tipo', 'Cliente', 'Fecha', 'Pago', 'Descuento', 'Total', 'Estado'],
-            'filas': list(self._filas),
-            'resumen': {},
-        }
-
-    def exportar(self) -> dict[str, Any]:
-        return self.generar_datos()
+        super().__init__(
+            filas=filas,
+            columnas=COLUMNAS_VENTAS,
+            titulo=titulo,
+            moneda=moneda,
+        )
 
 
 class ReporteDecorator(ReporteComponente, ABC):
@@ -140,36 +233,36 @@ class ReporteTotalesDecorator(ReporteDecorator):
         return self.generar_datos()
 
 
+def _columnas_de(datos: dict[str, Any]) -> list[ColumnaReporte]:
+    definidas = datos.get('columnas_def')
+    if definidas:
+        return [ColumnaReporte(**columna) for columna in definidas]
+    return list(COLUMNAS_VENTAS)
+
+
 class ReporteCSVDecorator(ReporteDecorator):
     """Decora cualquier ReporteComponente exportándolo a CSV UTF-8 con BOM."""
 
     def exportar(self) -> bytes:
         datos = self.generar_datos()
+        columnas = _columnas_de(datos)
         salida = StringIO()
         writer = csv.writer(salida)
         writer.writerow([datos['titulo']])
-        writer.writerow(datos['columnas'])
+        writer.writerow([columna.titulo for columna in columnas])
 
         for fila in datos['filas']:
             writer.writerow([
-                fila.get('numero', ''),
-                fila.get('tipo', ''),
-                fila.get('cliente', ''),
-                fila.get('fecha', ''),
-                fila.get('pago', ''),
-                f"{Decimal(str(fila.get('descuento', '0'))):.2f}",
-                f"{Decimal(str(fila.get('total', '0'))):.2f}",
-                fila.get('estado', ''),
+                _formatear_valor(fila.get(columna.clave, ''), columna)
+                for columna in columnas
             ])
 
         resumen = datos.get('resumen') or {}
         if resumen:
             writer.writerow([])
             writer.writerow(['Resumen', 'Valor'])
-            writer.writerow(['Ventas completadas', resumen.get('cantidad_ventas', 0)])
-            writer.writerow(['Total descuentos', f"{resumen.get('total_descuentos', Decimal('0.00')):.2f}"])
-            writer.writerow(['Total vendido', f"{resumen.get('total_vendido', Decimal('0.00')):.2f}"])
-            writer.writerow(['Ticket promedio', f"{resumen.get('ticket_promedio', Decimal('0.00')):.2f}"])
+            for etiqueta, valor in _iterar_resumen(resumen):
+                writer.writerow([etiqueta, _formatear_resumen(valor)])
 
         return salida.getvalue().encode('utf-8-sig')
 
@@ -177,8 +270,11 @@ class ReporteCSVDecorator(ReporteDecorator):
 class ReportePDFDecorator(ReporteDecorator):
     """Decora cualquier ReporteComponente renderizándolo a PDF con ReportLab."""
 
+    ANCHO_UTIL_MM = 182
+
     def exportar(self) -> bytes:
         datos = self.generar_datos()
+        columnas = _columnas_de(datos)
         moneda = datos.get('moneda', 'PEN')
         buffer = BytesIO()
         doc = SimpleDocTemplate(
@@ -194,41 +290,46 @@ class ReportePDFDecorator(ReporteDecorator):
 
         resumen = datos.get('resumen') or {}
         if resumen:
-            resumen_txt = (
-                f"<b>Ventas completadas:</b> {resumen.get('cantidad_ventas', 0)} &nbsp;|&nbsp; "
-                f"<b>Total vendido:</b> {moneda} {resumen.get('total_vendido', Decimal('0.00')):.2f} &nbsp;|&nbsp; "
-                f"<b>Descuentos:</b> {moneda} {resumen.get('total_descuentos', Decimal('0.00')):.2f} &nbsp;|&nbsp; "
-                f"<b>Promedio:</b> {moneda} {resumen.get('ticket_promedio', Decimal('0.00')):.2f}"
-            )
-            elementos.append(Paragraph(resumen_txt, styles['Normal']))
+            partes = []
+            for etiqueta, valor in _iterar_resumen(resumen):
+                texto = _formatear_resumen(valor)
+                if isinstance(valor, Decimal):
+                    texto = f'{moneda} {texto}'
+                partes.append(f"<b>{etiqueta}:</b> {texto}")
+            elementos.append(Paragraph(' &nbsp;|&nbsp; '.join(partes), styles['Normal']))
             elementos.append(Spacer(1, 8))
 
-        tabla_filas = [datos['columnas']]
+        tabla_filas = [[columna.titulo for columna in columnas]]
         for fila in datos['filas']:
             tabla_filas.append([
-                str(fila.get('numero', '')),
-                str(fila.get('tipo', ''))[:10],
-                str(fila.get('cliente', ''))[:20],
-                str(fila.get('fecha', '')),
-                str(fila.get('pago', ''))[:12],
-                f"{Decimal(str(fila.get('descuento', '0'))):.2f}",
-                f"{Decimal(str(fila.get('total', '0'))):.2f}",
-                str(fila.get('estado', ''))[:12],
+                _formatear_valor(fila.get(columna.clave, ''), columna)
+                for columna in columnas
             ])
+
+        anchos = [columna.ancho_mm for columna in columnas]
+        total_ancho = sum(anchos)
+        if total_ancho > self.ANCHO_UTIL_MM:
+            factor = self.ANCHO_UTIL_MM / total_ancho
+            anchos = [ancho * factor for ancho in anchos]
 
         tabla = Table(
             tabla_filas,
-            colWidths=[28 * mm, 18 * mm, 32 * mm, 27 * mm, 22 * mm, 18 * mm, 20 * mm, 17 * mm],
+            colWidths=[ancho * mm for ancho in anchos],
+            repeatRows=1,
         )
-        tabla.setStyle(TableStyle([
+        estilos = [
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4A6B5D')),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (-1, -1), 7.5),
             ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#E4E1DA')),
-            ('ALIGN', (5, 1), (6, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F6F5F1')]),
-        ]))
+        ]
+        for indice, columna in enumerate(columnas):
+            if columna.tipo in ('moneda', 'entero'):
+                estilos.append(('ALIGN', (indice, 1), (indice, -1), 'RIGHT'))
+        tabla.setStyle(TableStyle(estilos))
         elementos.append(tabla)
         doc.build(elementos)
         return buffer.getvalue()

@@ -1,11 +1,15 @@
 {% extends "base.html" %}
-{% load l10n %}
+{% load l10n money %}
 
 {% block title %}Profit Report{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="mb-0"><i class="bi bi-cash-stack me-2" style="color:#6E8B7A;"></i>Profit Report</h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success btn-sm" href="{% url 'profit_report_export' 'csv' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}"><i class="bi bi-filetype-csv me-1"></i>Exportar CSV</a>
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'profit_report_export' 'pdf' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}"><i class="bi bi-file-earmark-pdf me-1"></i>Exportar PDF</a>
+    </div>
 </div>
 
 <div class="card border-0 shadow-sm mb-4">
@@ -24,6 +28,12 @@
                 <a href="{% url 'profit_report' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
             </div>
         </form>
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+            <span class="small text-muted">Rangos rápidos:</span>
+            {% for preset in date_presets %}
+            <a class="btn btn-outline-secondary btn-sm" href="?{{ preset.query }}">{{ preset.label }}</a>
+            {% endfor %}
+        </div>
     </div>
 </div>
 
@@ -34,7 +44,7 @@
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(110,139,122,0.1);">
                     <i class="bi bi-currency-dollar fs-4" style="color:#6E8B7A;"></i>
                 </div>
-                <h3 class="fw-bold mb-1" style="color:#6E8B7A;">{{ total_revenue|floatformat:2 }}</h3>
+                <h3 class="fw-bold mb-1" style="color:#6E8B7A;">{{ total_revenue|money }}</h3>
                 <small class="text-muted">Total Revenue</small>
             </div>
         </div>
@@ -45,7 +55,7 @@
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(220,53,69,0.1);">
                     <i class="bi bi-arrow-down-circle fs-4" style="color:#dc3545;"></i>
                 </div>
-                <h3 class="fw-bold mb-1" style="color:#dc3545;">{{ total_cost|floatformat:2 }}</h3>
+                <h3 class="fw-bold mb-1" style="color:#dc3545;">{{ total_cost|money }}</h3>
                 <small class="text-muted">Total Cost</small>
             </div>
         </div>
@@ -56,7 +66,7 @@
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:rgba(40,167,69,0.1);">
                     <i class="bi bi-arrow-up-circle fs-4" style="color:#28a745;"></i>
                 </div>
-                <h3 class="fw-bold mb-1" style="color:#28a745;">{{ total_profit|floatformat:2 }}</h3>
+                <h3 class="fw-bold mb-1" style="color:#28a745;">{{ total_profit|money }}</h3>
                 <small class="text-muted">Total Profit</small>
             </div>
         </div>
@@ -102,9 +112,9 @@
                     {% for day in daily_profit %}
                     <tr>
                         <td class="fw-semibold">{{ day.date|date:"M d, Y" }}</td>
-                        <td class="text-end">{{ day.revenue|floatformat:2 }}</td>
-                        <td class="text-end text-danger">{{ day.cost|floatformat:2 }}</td>
-                        <td class="text-end fw-bold" style="color:{% if day.profit >= 0 %}#28a745{% else %}#dc3545{% endif %};">{{ day.profit|floatformat:2 }}</td>
+                        <td class="text-end">{{ day.revenue|money }}</td>
+                        <td class="text-end text-danger">{{ day.cost|money }}</td>
+                        <td class="text-end fw-bold" style="color:{% if day.profit >= 0 %}#28a745{% else %}#dc3545{% endif %};">{{ day.profit|money }}</td>
                     </tr>
                     {% empty %}
                     <tr>

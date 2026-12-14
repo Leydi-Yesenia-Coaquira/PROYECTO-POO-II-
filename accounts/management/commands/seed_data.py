@@ -5,10 +5,11 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 from django.utils.text import slugify
 
-from accounts.models import AuditLog, StoreSettings
+from accounts.models import AuditLog, DocumentSequence, StoreSettings
 from brands.models import Brand
 from categories.models import Category
 from customers.models import Customer
@@ -32,8 +33,14 @@ class Command(BaseCommand):
             action='store_true',
             help='Limpia registros previos antes de sembrar los datos completos de Florería',
         )
+        parser.add_argument(
+            '--force',
+            action='store_true',
+            help='Permite sembrar sobre una base con datos o en producción.',
+        )
 
     def handle(self, *args, **options):
+        self._verificar_permisos(options)
         self.stdout.write(self.style.WARNING('Sembrando base de datos amplia de Florería MYPE...'))
 
         if options.get('reset'):
@@ -51,6 +58,33 @@ class Command(BaseCommand):
         self.create_demo_adjustments()
 
         self.stdout.write(self.style.SUCCESS('Base de datos amplia de Florería MYPE lista!'))
+        self.stdout.write(self.style.WARNING(
+            'Usuarios demo: admin/admin123, manager/manager123, cashier/cashier123. '
+            'Cambia las contraseñas antes de publicar el sitio.'
+        ))
+
+    def _verificar_permisos(self, options):
+        """Evita borrar o mezclar datos reales por accidente."""
+        en_produccion = not getattr(settings, 'MODO_DESARROLLO', settings.DEBUG)
+        if en_produccion and not options['force']:
+            raise CommandError(
+                'DJANGO_DEBUG=False: seed_data es solo para demostración. '
+                'Usa python manage.py createsuperuser para un usuario real o '
+                'repite el comando con --force si realmente quieres sembrar la demo.'
+            )
+
+        if options['reset'] or options['force']:
+            return
+
+        if (
+            Product.objects.exists()
+            or Sale.objects.exists()
+            or Customer.objects.exists()
+        ):
+            raise CommandError(
+                'La base ya contiene datos. Usa --reset para reemplazarlos '
+                'o --force para añadir la demo sin borrar nada.'
+            )
 
     def reset_demo_data(self):
         self.stdout.write('Limpiando datos previos de demostración...')
@@ -67,6 +101,7 @@ class Command(BaseCommand):
         Brand.objects.all().delete()
         Supplier.objects.all().delete()
         StoreSettings.objects.all().delete()
+        DocumentSequence.objects.all().delete()
 
         muestra_dir = Path(settings.BASE_DIR) / 'comprobantes_muestra'
         if muestra_dir.exists():
@@ -297,11 +332,11 @@ class Command(BaseCommand):
 
         products_data = [
             # 1. Ramos y Bouquets (7)
-            p('RAM-001', 'Ramo de 12 Rosas Rojas', 'Ramos y Bouquets', 'Rosas Premium', '12 rosas rojas de tallo largo con follaje eucalipto y papel coreano.', '35.00', '65.00', 42, 8, 0),
-            p('RAM-002', 'Ramo de 24 Rosas Rojas', 'Ramos y Bouquets', 'Edición Romance', '24 rosas rojas seleccionadas en envoltura de lino y lazo de raso.', '68.00', '120.00', 22, 5, 0),
-            p('RAM-003', 'Bouquet Primaveral Mixto', 'Ramos y Bouquets', 'Jardín Andino', 'Combinación de astromelias, gerberas y claveles en tonos pastel.', '28.00', '55.00', 36, 6, 1),
-            p('RAM-004', 'Ramo de 6 Girasoles Radiantes', 'Ramos y Bouquets', 'Jardín Andino', '6 girasoles frescos acompañados de lluvia blanca y ruscus verde.', '24.00', '48.00', 28, 6, 1),
-            p('RAM-005', 'Bouquet de Tulipanes Importados', 'Ramos y Bouquets', 'Rosas Premium', '10 tulipanes holandeses de temporada envueltos en papel kraft fino.', '52.00', '95.00', 14, 5, 2),
+            p('RAM-001', 'Ramo de 12 Rosas Rojas', 'Ramos y Bouquets', 'Rosas Premium', '12 rosas rojas de tallo largo con follaje eucalipto y papel coreano.', '35.00', '69.90', 42, 8, 0),
+            p('RAM-002', 'Ramo de 24 Rosas Rojas', 'Ramos y Bouquets', 'Edición Romance', '24 rosas rojas seleccionadas en envoltura de lino y lazo de raso.', '68.00', '129.90', 22, 5, 0),
+            p('RAM-003', 'Bouquet Primaveral Mixto', 'Ramos y Bouquets', 'Jardín Andino', 'Combinación de astromelias, gerberas y claveles en tonos pastel.', '28.00', '59.90', 36, 6, 1),
+            p('RAM-004', 'Ramo de 6 Girasoles Radiantes', 'Ramos y Bouquets', 'Jardín Andino', '6 girasoles frescos acompañados de lluvia blanca y ruscus verde.', '24.00', '49.90', 28, 6, 1),
+            p('RAM-005', 'Bouquet de Tulipanes Importados', 'Ramos y Bouquets', 'Rosas Premium', '10 tulipanes holandeses de temporada envueltos en papel kraft fino.', '52.00', '99.90', 14, 5, 2),
             p('RAM-006', 'Ramo Silvestre de Lavanda y Margaritas', 'Ramos y Bouquets', 'Botánica del Lago', 'Estilo campestre con margaritas blancas, manzanilla y espigas.', '20.00', '42.00', 26, 6, 3),
             p('RAM-007', 'Ramo de 12 Rosas Rosadas y Blancas', 'Ramos y Bouquets', 'Edición Romance', 'Combinación bicolor suave con eucalipto dólar y cinta organza.', '36.00', '68.00', 5, 8, 3),  # bajo stock
 
@@ -320,7 +355,7 @@ class Command(BaseCommand):
             p('FLO-004', 'Vara de Lilium Blanco', 'Flores por Unidad', 'Jardín Andino', 'Vara de lilium oriental blanco con 3 a 4 botones listos para abrir.', '5.50', '12.00', 95, 18, 1),
             p('FLO-005', 'Gerbera Multicolor Unidad', 'Flores por Unidad', 'Jardín Andino', 'Tallo individual de gerbera fresca (rosada, amarilla o naranja).', '2.50', '6.00', 150, 25, 3),
             p('FLO-006', 'Vara de Astromelia Surtida', 'Flores por Unidad', 'Jardín Andino', 'Vara multiflor de larga duración en vaso con agua fresca.', '1.80', '4.50', 200, 30, 1),
-            p('FLO-007', 'Tulipán Importado Unidad', 'Flores por Unidad', 'Rosas Premium', 'Tallo individual de tulipán rojo, amarillo o rosado según lote.', '5.00', '11.00', 45, 15, 2),
+            p('FLO-007', 'Tulipán Importado Unidad', 'Flores por Unidad', 'Rosas Premium', 'Tallo individual de tulipán rojo, amarillo o rosado según lote.', '5.00', '11.90', 12, 15, 2),  # bajo stock
 
             # 4. Plantas y Suculentas (6)
             p('PLA-001', 'Mini Suculenta Cerámica', 'Plantas y Suculentas', 'Verde Vivo', 'Suculenta Echeveria fácil de cuidar en maceta artesanal de 8 cm.', '8.00', '18.00', 55, 10, 5, 'Planta viva'),
@@ -331,11 +366,11 @@ class Command(BaseCommand):
             p('PLA-006', 'Trio de Cactus en Bandeja Madera', 'Plantas y Suculentas', 'Taller Artesanal', 'Tres mini cactus variados con piedras decorativas en caja de pino.', '20.00', '42.00', 3, 6, 5, 'Planta viva'),  # bajo stock
 
             # 5. Cajas y Regalos (5)
-            p('CAJ-001', 'Box Cilíndrico 15 Rosas Rosadas', 'Cajas y Regalos', 'Edición Romance', 'Sombrerera rígida color crema con 15 rosas rosadas hidratadas.', '50.00', '98.00', 24, 5, 6),
-            p('CAJ-002', 'Box Corazón Rosas y Bombones', 'Cajas y Regalos', 'Edición Romance', 'Caja corazón con 12 rosas rojas y compartimiento de chocolates.', '65.00', '125.00', 19, 4, 6),
+            p('CAJ-001', 'Box Cilíndrico 15 Rosas Rosadas', 'Cajas y Regalos', 'Edición Romance', 'Sombrerera rígida color crema con 15 rosas rosadas hidratadas.', '50.00', '99.90', 24, 5, 6),
+            p('CAJ-002', 'Box Corazón Rosas y Bombones', 'Cajas y Regalos', 'Edición Romance', 'Caja corazón con 12 rosas rojas y compartimiento de chocolates.', '65.00', '129.90', 19, 4, 6),
             p('CAJ-003', 'Caja Sorpresa Girasoles + Peluche', 'Cajas y Regalos', 'Detalles Especiales', 'Caja regalo con 4 girasoles, oso de peluche suave y dedicatoria.', '58.00', '112.00', 16, 4, 7),
             p('CAJ-004', 'Box Cuadrado Negro 20 Rosas', 'Cajas y Regalos', 'Rosas Premium', 'Caja mate elegante con 20 rosas rojas premium y cinta dorada.', '72.00', '140.00', 15, 4, 6),
-            p('CAJ-005', 'Baúl Floral Mixto con Vino', 'Cajas y Regalos', 'Detalles Especiales', 'Cofre de madera con mini arreglo de rosas y vino tinto reserva.', '82.00', '158.00', 9, 3, 7),
+            p('CAJ-005', 'Baúl Floral Mixto con Vino', 'Cajas y Regalos', 'Detalles Especiales', 'Cofre de madera con mini arreglo de rosas y vino tinto reserva.', '82.00', '159.90', 2, 3, 7),  # bajo stock
 
             # 6. Complementos y Tarjetas (5)
             p('COM-001', 'Globo Metálico Te Amo / Feliz Día', 'Complementos y Tarjetas', 'Detalles Especiales', 'Globo metalizado de 18 pulgadas inflado con varilla o helio.', '4.00', '10.00', 85, 15, 6, 'Sin vencimiento'),
@@ -345,7 +380,7 @@ class Command(BaseCommand):
             p('COM-005', 'Tarjeta Caligrafiada con Sello de Lacre', 'Complementos y Tarjetas', 'Taller Artesanal', 'Sobre en papel algodón con mensaje personalizado a mano.', '2.00', '6.00', 110, 20, 6, 'Sin vencimiento'),
 
             # 7. Orquídeas y Exóticas (5)
-            p('ORQ-001', 'Orquídea Phalaenopsis Blanca 2 Varas', 'Orquídeas y Exóticas', 'Orquídeas Perú', 'Orquídea viva de doble vara floral en maceta de cerámica blanca.', '48.00', '95.00', 18, 4, 4, 'Floración 2-3 meses'),
+            p('ORQ-001', 'Orquídea Phalaenopsis Blanca 2 Varas', 'Orquídeas y Exóticas', 'Orquídeas Perú', 'Orquídea viva de doble vara floral en maceta de cerámica blanca.', '48.00', '99.90', 18, 4, 4, 'Floración 2-3 meses'),
             p('ORQ-002', 'Orquídea Phalaenopsis Fucsia', 'Orquídeas y Exóticas', 'Orquídeas Perú', 'Orquídea exótica tono fucsia atigrado en base decorativa.', '50.00', '98.00', 14, 4, 4, 'Floración 2-3 meses'),
             p('ORQ-003', 'Dúo de Orquídeas en Jardinera', 'Orquídeas y Exóticas', 'Orquídeas Perú', 'Dos plantas de orquídea en macetero alargado con musgo natural.', '92.00', '175.00', 8, 2, 4, 'Floración 2-3 meses'),
             p('ORQ-004', 'Arreglo Tropical Ave del Paraíso', 'Orquídeas y Exóticas', 'Botánica del Lago', 'Composición exótica con aves del paraíso, heliconias y monstera.', '46.00', '88.00', 12, 3, 2),
@@ -366,7 +401,7 @@ class Command(BaseCommand):
 
             # 10. Flores Preservadas (4)
             p('PRE-001', 'Cúpula Rosa Eterna Roja (La Bella)', 'Flores Preservadas', 'Eterna Preservada', 'Rosa natural preservada en campana de vidrio con base de madera y luz LED.', '72.00', '145.00', 14, 3, 4, '12 meses sin riego'),
-            p('PRE-002', 'Mini Cúpula Rosa Preservada Azul', 'Flores Preservadas', 'Eterna Preservada', 'Campana compacta de 15 cm con rosa preservada azul zafiro.', '48.00', '96.00', 12, 3, 4, '12 meses sin riego'),
+            p('PRE-002', 'Mini Cúpula Rosa Preservada Azul', 'Flores Preservadas', 'Eterna Preservada', 'Campana compacta de 15 cm con rosa preservada azul zafiro.', '48.00', '99.90', 0, 3, 4, '12 meses sin riego'),  # agotado
             p('PRE-003', 'Box Acrílico 9 Rosas Preservadas', 'Flores Preservadas', 'Eterna Preservada', 'Cubo acrílico transparente con 9 rosas preservadas tono champán.', '115.00', '220.00', 7, 2, 4, '12 meses sin riego'),
             p('PRE-004', 'Ramo Seco y Preservado Pampas', 'Flores Preservadas', 'Botánica del Lago', 'Bouquet decorativo de pampas, eucalipto preservado y espigas.', '38.00', '76.00', 16, 4, 6, '12 meses sin riego'),
 
@@ -391,7 +426,24 @@ class Command(BaseCommand):
                 to_create.append(Product(**d))
         if to_create:
             Product.objects.bulk_create(to_create)
+            nuevos = Product.objects.filter(sku__in=[p.sku for p in to_create])
+            StockTransaction.objects.bulk_create([
+                StockTransaction(
+                    product=prod,
+                    transaction_type='adjustment',
+                    quantity=prod.stock_quantity,
+                    reference_number='STOCK-INICIAL',
+                    notes='Carga inicial de inventario',
+                )
+                for prod in nuevos
+                if prod.stock_quantity > 0
+            ])
         self.stdout.write(f'  Productos florales creados: {len(to_create)}')
+
+    # Productos que se conservan con baja disponibilidad o agotados para la demo.
+    RESERVED_SKUS = {
+        'RAM-007', 'ARR-006', 'PLA-006', 'FLO-007', 'CAJ-005', 'PRE-002', 'MAC-003',
+    }
 
     def create_demo_purchases(self):
         self.stdout.write('Creando compras de abastecimiento a viveros...')
@@ -399,39 +451,59 @@ class Command(BaseCommand):
             return
         admin = User.objects.filter(username='admin').first() or User.objects.first()
         sups = list(Supplier.objects.all())
-        prods = list(Product.objects.filter(stock_quantity__gt=0)[:16])
+        prods = list(
+            Product.objects.filter(is_active=True)
+            .exclude(sku__in=self.RESERVED_SKUS)
+            .order_by('sku')[:16]
+        )
+        if not sups or len(prods) < 2:
+            return
 
         for i in range(8):
             sup = sups[i % len(sups)]
             p1 = prods[(i * 2) % len(prods)]
             p2 = prods[(i * 2 + 1) % len(prods)]
             q1, q2 = 15, 10
+            status = 'completed' if i < 7 else 'pending'
             sub = (p1.purchase_price * q1) + (p2.purchase_price * q2)
-            purchase = Purchase.objects.create(
-                supplier=sup,
-                created_by=admin,
-                subtotal=sub,
-                grand_total=sub,
-                payment_status='paid' if i < 6 else 'unpaid',
-                status='completed' if i < 7 else 'pending',
-                notes=f'Reposición semanal de lote floral #{i + 1}',
-            )
-            PurchaseItem.objects.create(purchase=purchase, product=p1, quantity=q1, unit_price=p1.purchase_price)
-            PurchaseItem.objects.create(purchase=purchase, product=p2, quantity=q2, unit_price=p2.purchase_price)
+
+            # Las compras completadas ingresan stock real y dejan rastro en el kardex.
+            with transaction.atomic():
+                purchase = Purchase.objects.create(
+                    supplier=sup,
+                    created_by=admin,
+                    subtotal=sub,
+                    grand_total=sub,
+                    payment_status='paid' if i < 6 else 'unpaid',
+                    status=status,
+                    notes=f'Reposición semanal de lote floral #{i + 1}',
+                )
+                for prod, qty in ((p1, q1), (p2, q2)):
+                    PurchaseItem.objects.create(
+                        purchase=purchase,
+                        product=prod,
+                        quantity=qty,
+                        unit_price=prod.purchase_price,
+                    )
+                    if status == 'completed':
+                        locked = Product.objects.select_for_update().get(pk=prod.pk)
+                        locked.stock_quantity += qty
+                        locked.save(update_fields=['stock_quantity', 'updated_at'])
+                        StockTransaction.objects.create(
+                            product=locked,
+                            transaction_type='purchase',
+                            quantity=qty,
+                            reference_number=purchase.purchase_number,
+                            created_by=admin,
+                        )
 
     def create_demo_sales(self):
         self.stdout.write('Generando 60 ventas de demostración (Florería)...')
-        if Sale.objects.count() >= 60:
+        objetivo = 60
+        if Sale.objects.count() >= objetivo:
             self.stdout.write('  Ya existen 60+ ventas registradas')
             return
 
-        # Guardar stocks originales bajos/agotados para restaurarlos tras generar el histórico
-        stocks_originales = {
-            p.sku: p.stock_quantity for p in Product.objects.all()
-        }
-        Product.objects.filter(is_active=True).update(stock_quantity=250)
-
-        productos = list(Product.objects.filter(is_active=True).exclude(sku='MAC-003'))
         clientes = list(Customer.objects.filter(is_active=True))
         vendedor = User.objects.filter(username='cashier').first() or User.objects.first()
         st = StoreSettings.load()
@@ -443,25 +515,51 @@ class Command(BaseCommand):
         facturas_pdf = 0
 
         rng = random.Random(2026)
-        faltantes = 60 - Sale.objects.count()
-        for idx in range(faltantes):
-            cli = clientes[idx % len(clientes)] if idx % 5 != 0 else None
-            prod = productos[idx % len(productos)]
-            qty = 12 if (idx % 7 == 0 and prod.sku.startswith('FLO-')) else rng.randint(1, 3)
-            empaque = (idx % 4 == 0)
-            estado = 'pending' if idx in (57, 58, 59) else 'completed'
-
-            resultado = service.crear_venta(
-                items_payload=[{'product_id': prod.id, 'quantity': qty}],
-                usuario=vendedor,
-                cliente_id=cli.id if cli else None,
-                metodo_pago='cash' if idx % 2 == 0 else 'card',
-                estrategia_descuento='auto',
-                tipo_comprobante='auto',
-                empaque_regalo=empaque,
-                monto_recibido=Decimal('999999.00'),
-                estado_inicial=estado,
+        creadas = 0
+        intentos = 0
+        max_intentos = objetivo * 10
+        while Sale.objects.count() < objetivo and intentos < max_intentos:
+            intentos += 1
+            idx = Sale.objects.count()
+            disponibles = list(
+                Product.objects.filter(is_active=True, stock_quantity__gt=0)
+                .exclude(sku__in=self.RESERVED_SKUS)
+                .order_by('sku')
             )
+            if not disponibles:
+                break
+
+            cli = clientes[idx % len(clientes)] if idx % 5 != 0 else None
+            num_lineas = min(len(disponibles), rng.choice([1, 1, 2, 2, 3]))
+            items_payload = []
+            for prod in rng.sample(disponibles, k=num_lineas):
+                max_qty = min(3, prod.stock_quantity)
+                if max_qty <= 0:
+                    continue
+                qty = rng.randint(1, max_qty)
+                if prod.sku.startswith('FLO-') and idx % 7 == 0:
+                    qty = min(12, prod.stock_quantity)
+                items_payload.append({'product_id': prod.id, 'quantity': qty})
+            if not items_payload:
+                continue
+
+            estado = 'pending' if idx >= objetivo - 3 else 'completed'
+            try:
+                resultado = service.crear_venta(
+                    items_payload=items_payload,
+                    usuario=vendedor,
+                    cliente_id=cli.id if cli else None,
+                    metodo_pago='cash' if idx % 2 == 0 else 'card',
+                    estrategia_descuento='auto',
+                    tipo_comprobante='auto',
+                    empaque_regalo=(idx % 4 == 0),
+                    monto_recibido=Decimal('999999.00'),
+                    estado_inicial=estado,
+                )
+            except Exception:
+                # Si un producto se agotó durante la generación, se omite esa venta.
+                continue
+            creadas += 1
 
             comp = resultado.comprobante
             if comp.codigo_tipo == 'boleta' and boletas_pdf < 5:
@@ -477,13 +575,13 @@ class Command(BaseCommand):
                 (muestra_dir / f'{comp.numero}.pdf').write_bytes(pdf_bytes)
                 facturas_pdf += 1
 
-        # Restaurar niveles de stock realistas del catálogo (incluyendo los de bajo stock y agotados)
-        for p in Product.objects.all():
-            p.stock_quantity = stocks_originales.get(p.sku, p.stock_quantity)
-            p.save(update_fields=['stock_quantity'])
-
+        if Sale.objects.count() < objetivo:
+            self.stdout.write(self.style.WARNING(
+                f'  Solo se pudieron generar {Sale.objects.count()} de {objetivo} ventas '
+                '(catálogo sin stock suficiente).'
+            ))
         self.stdout.write(
-            f'  Creadas {faltantes} ventas y {boletas_pdf} boletas + {facturas_pdf} facturas PDF en comprobantes_muestra/'
+            f'  Creadas {creadas} ventas y {boletas_pdf} boletas + {facturas_pdf} facturas PDF en comprobantes_muestra/'
         )
 
     def create_demo_adjustments(self):
@@ -502,10 +600,15 @@ class Command(BaseCommand):
         for sku, tipo, qty, motivo in ejemplos:
             prod = Product.objects.filter(sku=sku).first()
             if prod:
-                StockAdjustment.objects.create(
-                    product=prod,
-                    adjustment_type=tipo,
-                    quantity=qty,
-                    reason=motivo,
-                    adjusted_by=manager,
-                )
+                try:
+                    StockAdjustment.objects.create(
+                        product=prod,
+                        adjustment_type=tipo,
+                        quantity=qty,
+                        reason=motivo,
+                        adjusted_by=manager,
+                    )
+                except Exception as exc:
+                    self.stdout.write(self.style.WARNING(
+                        f'  Ajuste omitido para {sku}: {exc}'
+                    ))

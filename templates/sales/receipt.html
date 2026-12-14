@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load money %}<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -67,34 +67,34 @@
             <tbody>
                 {% for item in items %}
                 <tr>
-                    <td>{{ item.product.name|truncatechars:22 }}</td>
-                    <td>{{ item.quantity }} x {{ item.unit_price|floatformat:2 }}</td>
-                    <td style="text-align:right;">{{ item.total|floatformat:2 }}</td>
+                    <td>{{ item.product_name|default:item.product.name|truncatechars:22 }}</td>
+                    <td>{{ item.quantity }} x {{ item.unit_price|money }}</td>
+                    <td style="text-align:right;">{{ item.total|money }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
 
         <div class="totals">
-            <div class="row"><span>Subtotal</span><span>{{ sale.subtotal|floatformat:2 }}</span></div>
+            <div class="row"><span>Subtotal</span><span>{{ sale.subtotal|money }}</span></div>
             {% if sale.discount_amount > 0 %}
-            <div class="row"><span>Discount</span><span>-{{ sale.discount_amount|floatformat:2 }}</span></div>
+            <div class="row"><span>Discount</span><span>-{{ sale.discount_amount|money }}</span></div>
             {% endif %}
             {% if sale.tax_amount > 0 %}
-            <div class="row"><span>Impuesto ref.</span><span>{{ sale.tax_amount|floatformat:2 }}</span></div>
+            <div class="row"><span>Impuesto ref.</span><span>{{ sale.tax_amount|money }}</span></div>
             {% endif %}
             {% if sale.packaging_fee > 0 %}
-            <div class="row"><span>Empaque Regalo</span><span>{{ sale.packaging_fee|floatformat:2 }}</span></div>
+            <div class="row"><span>Empaque Regalo</span><span>{{ sale.packaging_fee|money }}</span></div>
             {% endif %}
-            <div class="row grand-total"><span>TOTAL</span><span>{{ sale.grand_total|floatformat:2 }}</span></div>
+            <div class="row grand-total"><span>TOTAL</span><span>{{ sale.grand_total|money }}</span></div>
         </div>
 
         <hr class="divider">
 
         <div class="receipt-info">
             <div><span class="label">Payment:</span> {{ sale.get_payment_method_display }}</div>
-            <div><span class="label">Received:</span> {{ sale.amount_received|floatformat:2 }}</div>
-            <div><span class="label">Change:</span> {{ sale.change_amount|floatformat:2 }}</div>
+            <div><span class="label">Received:</span> {{ sale.amount_received|money }}</div>
+            <div><span class="label">Change:</span> {{ sale.change_amount|money }}</div>
         </div>
 
         <hr class="divider">

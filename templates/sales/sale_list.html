@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Sales History{% endblock %}
 
@@ -46,6 +47,12 @@
                 <a href="{% url 'sale_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
             </div>
         </form>
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+            <span class="small text-muted">Rangos rápidos:</span>
+            {% for preset in date_presets %}
+            <a class="btn btn-outline-secondary btn-sm" href="?{{ preset.query }}">{{ preset.label }}</a>
+            {% endfor %}
+        </div>
     </div>
 </div>
 
@@ -77,10 +84,10 @@
                         <td>{{ sale.cashier.get_full_name|default:sale.cashier.username }}</td>
                         <td>{{ sale.created_at|date:"M d, Y H:i" }}</td>
                         <td><span class="badge bg-light text-dark">{{ sale.get_payment_method_display }}</span></td>
-                        <td class="text-end">{{ sale.subtotal|floatformat:2 }}</td>
-                        <td class="text-end text-danger">{{ sale.discount_amount|floatformat:2 }}</td>
-                        <td class="text-end">{{ sale.tax_amount|floatformat:2 }}</td>
-                        <td class="text-end fw-bold">{{ sale.grand_total|floatformat:2 }}</td>
+                        <td class="text-end">{{ sale.subtotal|money }}</td>
+                        <td class="text-end text-danger">{{ sale.discount_amount|money }}</td>
+                        <td class="text-end">{{ sale.tax_amount|money }}</td>
+                        <td class="text-end fw-bold">{{ sale.grand_total|money }}</td>
                         <td>
                             {% if sale.status == 'completed' %}
                             <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Completed</span>
@@ -97,7 +104,10 @@
                                 <a href="{% url 'sale_detail' sale.pk %}" class="btn btn-outline-primary" title="View"><i class="bi bi-eye"></i></a>
                                 <a href="{% url 'sale_pdf' sale.pk %}" class="btn btn-outline-info" title="PDF" target="_blank"><i class="bi bi-file-earmark-pdf"></i></a>
                                 <a href="{% url 'sale_receipt' sale.pk %}" class="btn btn-outline-secondary" title="Print" target="_blank"><i class="bi bi-printer"></i></a>
-                                {% if sale.status != 'cancelled' %}
+                                {% if sale.status == 'pending' and user.has_sale_management_access %}
+                                <button class="btn btn-outline-success" title="Confirm order" onclick="confirmSale({{ sale.pk }}, '{{ sale.invoice_number }}')"><i class="bi bi-check2-circle"></i></button>
+                                {% endif %}
+                                {% if sale.status != 'cancelled' and user.has_sale_management_access %}
                                 <button class="btn btn-outline-danger" title="Cancel" onclick="cancelSale({{ sale.pk }}, '{{ sale.invoice_number }}')"><i class="bi bi-x-lg"></i></button>
                                 {% endif %}
                             </div>
@@ -154,6 +164,23 @@ function cancelSale(id, invoice) {
             location.reload();
         } else {
             alert(data.error || 'Failed to cancel sale.');
+        }
+    })
+    .catch(() => alert('An error occurred.'));
+}
+
+function confirmSale(id, invoice) {
+    if (!confirm('Confirm pending order ' + invoice + '?')) return;
+    fetch('{% url "sale_list" %}' + id + '/confirm/', {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || 'Failed to confirm order.');
         }
     })
     .catch(() => alert('An error occurred.'));

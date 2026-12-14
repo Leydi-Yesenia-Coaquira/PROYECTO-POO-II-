@@ -43,6 +43,7 @@ from mype_core.patterns.strategy import (
     resolver_estrategia_descuento,
 )
 from mype_core.services.venta_service import VentaService
+from mype_core.utils import presets_de_fechas
 from products.models import Product
 from sales.models import Sale, StockTransaction
 
@@ -322,3 +323,38 @@ class RepositoryAndServiceIntegrationTests(TestCase):
             content_type='application/json',
         )
         self.assertEqual(bad_post.status_code, 400)
+
+
+class PresetsDeFechasTests(TestCase):
+    def test_presets_incluyen_rango_y_conservan_filtros(self):
+        from datetime import date
+        from urllib.parse import parse_qs
+
+        presets = presets_de_fechas(
+            hoy=date(2026, 12, 13),
+            params={'q': 'BOL-2026', 'status': 'completed', 'date_from': '2020-01-01'},
+        )
+        etiquetas = [preset['label'] for preset in presets]
+        self.assertEqual(
+            etiquetas,
+            ['Hoy', 'Últimos 7 días', 'Últimos 30 días', 'Este mes'],
+        )
+
+        hoy = parse_qs(presets[0]['query'])
+        self.assertEqual(hoy['date_from'], ['2026-12-13'])
+        self.assertEqual(hoy['date_to'], ['2026-12-13'])
+        self.assertEqual(hoy['q'], ['BOL-2026'])
+        self.assertEqual(hoy['status'], ['completed'])
+
+        semana = parse_qs(presets[1]['query'])
+        self.assertEqual(semana['date_from'], ['2026-12-07'])
+
+        mes = parse_qs(presets[3]['query'])
+        self.assertEqual(mes['date_from'], ['2026-12-01'])
+
+    def test_presets_sin_filtros_generan_query_limpio(self):
+        from datetime import date
+
+        presets = presets_de_fechas(hoy=date(2026, 12, 13))
+        self.assertNotIn('q=', presets[0]['query'])
+        self.assertIn('date_from=2026-12-13', presets[0]['query'])

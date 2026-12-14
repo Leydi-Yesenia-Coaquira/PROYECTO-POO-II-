@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}Sale {{ sale.invoice_number }}{% endblock %}
 
@@ -11,11 +12,13 @@
     <div class="d-flex gap-2">
         <a href="{% url 'sale_pdf' sale.pk %}" class="btn btn-outline-primary" target="_blank"><i class="bi bi-file-earmark-pdf me-1"></i>Comprobante PDF</a>
         <a href="{% url 'sale_receipt' sale.pk %}" class="btn btn-outline-secondary" target="_blank"><i class="bi bi-printer me-1"></i>Print Receipt</a>
+        {% if user.has_sale_management_access %}
         {% if sale.status == 'pending' %}
         <button class="btn btn-outline-success" onclick="confirmSale()"><i class="bi bi-check-circle me-1"></i>Confirmar Pedido</button>
         {% endif %}
         {% if sale.status != 'cancelled' %}
         <button class="btn btn-outline-danger" onclick="cancelSale()"><i class="bi bi-x-circle me-1"></i>Cancel Sale</button>
+        {% endif %}
         {% endif %}
     </div>
 </div>
@@ -85,12 +88,12 @@
                         <tbody>
                             {% for item in items %}
                             <tr>
-                                <td class="fw-semibold">{{ item.product.name }}</td>
+                                <td class="fw-semibold">{{ item.product_name|default:item.product.name }}</td>
                                 <td class="text-center">{{ item.quantity }}</td>
-                                <td class="text-end">{{ item.unit_price|floatformat:2 }}</td>
+                                <td class="text-end">{{ item.unit_price|money }}</td>
                                 <td class="text-end">{{ item.discount }}%</td>
                                 <td class="text-end">{{ item.tax_rate }}%</td>
-                                <td class="text-end fw-bold">{{ item.total|floatformat:2 }}</td>
+                                <td class="text-end fw-bold">{{ item.total|money }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -108,26 +111,26 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Subtotal</span>
-                    <strong>{{ sale.subtotal|floatformat:2 }}</strong>
+                    <strong>{{ sale.subtotal|money }}</strong>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Discount</span>
-                    <strong class="text-danger">-{{ sale.discount_amount|floatformat:2 }}</strong>
+                    <strong class="text-danger">-{{ sale.discount_amount|money }}</strong>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Tax</span>
-                    <strong>{{ sale.tax_amount|floatformat:2 }}</strong>
+                    <strong>{{ sale.tax_amount|money }}</strong>
                 </div>
                 {% if sale.packaging_fee > 0 %}
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-muted">Empaque Regalo</span>
-                    <strong>{{ sale.packaging_fee|floatformat:2 }}</strong>
+                    <strong>{{ sale.packaging_fee|money }}</strong>
                 </div>
                 {% endif %}
                 <hr>
                 <div class="d-flex justify-content-between">
                     <span class="fs-6 fw-bold">Grand Total</span>
-                    <span class="fs-5 fw-bold" style="color:#6E8B7A;">{{ sale.grand_total|floatformat:2 }}</span>
+                    <span class="fs-5 fw-bold" style="color:#6E8B7A;">{{ sale.grand_total|money }}</span>
                 </div>
             </div>
         </div>
@@ -143,11 +146,11 @@
                 </div>
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Amount Received</span>
-                    <strong>{{ sale.amount_received|floatformat:2 }}</strong>
+                    <strong>{{ sale.amount_received|money }}</strong>
                 </div>
                 <div class="d-flex justify-content-between">
                     <span class="text-muted">Change</span>
-                    <strong style="color:#28a745;">{{ sale.change_amount|floatformat:2 }}</strong>
+                    <strong style="color:#28a745;">{{ sale.change_amount|money }}</strong>
                 </div>
             </div>
         </div>

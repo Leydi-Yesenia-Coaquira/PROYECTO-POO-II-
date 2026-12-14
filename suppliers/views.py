@@ -1,14 +1,14 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.views.decorators.http import require_POST
+from accounts.decorators import permission_required
 from .models import Supplier
 from .forms import SupplierForm
 
 
-@login_required
+@permission_required('has_inventory_access')
 def supplier_list(request):
     queryset = Supplier.objects.all()
 
@@ -32,7 +32,7 @@ def supplier_list(request):
     return render(request, 'suppliers/supplier_list.html', context)
 
 
-@login_required
+@permission_required('has_inventory_access')
 def supplier_create(request):
     if request.method == 'POST':
         form = SupplierForm(request.POST)
@@ -47,14 +47,14 @@ def supplier_create(request):
     return render(request, 'suppliers/supplier_form.html', {'form': form, 'title': 'Add Supplier'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 def supplier_detail(request, pk):
     supplier = get_object_or_404(Supplier, pk=pk)
     products = supplier.products.filter(is_active=True)
     return render(request, 'suppliers/supplier_detail.html', {'supplier': supplier, 'products': products})
 
 
-@login_required
+@permission_required('has_inventory_access')
 def supplier_edit(request, pk):
     supplier = get_object_or_404(Supplier, pk=pk)
     if request.method == 'POST':
@@ -70,7 +70,7 @@ def supplier_edit(request, pk):
     return render(request, 'suppliers/supplier_form.html', {'form': form, 'supplier': supplier, 'title': 'Edit Supplier'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 @require_POST
 def supplier_delete(request, pk):
     supplier = get_object_or_404(Supplier, pk=pk)

@@ -1,16 +1,20 @@
 import json
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
+from accounts.decorators import permission_required
+from brands.models import Brand
+from categories.models import Category
+from sales.models import StockTransaction
 from .models import Product
 from .forms import ProductForm
 
 
-@login_required
+@permission_required('has_inventory_access')
 def product_list(request):
     queryset = Product.objects.select_related('category', 'brand', 'supplier').all()
 
@@ -38,8 +42,6 @@ def product_list(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    from categories.models import Category
-    from brands.models import Brand
     context = {
         'page_obj': page_obj,
         'query': query,
@@ -52,12 +54,22 @@ def product_list(request):
     return render(request, 'products/product_list.html', context)
 
 
-@login_required
+@permission_required('has_inventory_access')
 def product_create(request):
     if request.method == 'POST':
         form = ProductForm(request.POST, request.FILES)
         if form.is_valid():
-            product = form.save()
+            with transaction.atomic():
+                product = form.save()
+                if product.stock_quantity:
+                    StockTransaction.objects.create(
+                        product=product,
+                        transaction_type='adjustment',
+                        quantity=product.stock_quantity,
+                        reference_number=f'PROD-{product.pk}',
+                        notes='Carga inicial de inventario',
+                        created_by=request.user,
+                    )
             messages.success(request, f'Product "{product.name}" created successfully.')
             return redirect('product_detail', pk=product.pk)
         else:
@@ -67,19 +79,31 @@ def product_create(request):
     return render(request, 'products/product_form.html', {'form': form, 'title': 'Add Product'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 def product_detail(request, pk):
     product = get_object_or_404(Product, pk=pk)
     return render(request, 'products/product_detail.html', {'product': product})
 
 
-@login_required
+@permission_required('has_inventory_access')
 def product_edit(request, pk):
     product = get_object_or_404(Product, pk=pk)
     if request.method == 'POST':
         form = ProductForm(request.POST, request.FILES, instance=product)
         if form.is_valid():
-            product = form.save()
+            with transaction.atomic():
+                stock_anterior = product.stock_quantity
+                product = form.save()
+                delta = product.stock_quantity - stock_anterior
+                if delta:
+                    StockTransaction.objects.create(
+                        product=product,
+                        transaction_type='adjustment',
+                        quantity=delta,
+                        reference_number=f'PROD-{product.pk}',
+                        notes='Ajuste por edición manual del producto',
+                        created_by=request.user,
+                    )
             messages.success(request, f'Product "{product.name}" updated successfully.')
             return redirect('product_detail', pk=product.pk)
         else:
@@ -89,7 +113,7 @@ def product_edit(request, pk):
     return render(request, 'products/product_form.html', {'form': form, 'product': product, 'title': 'Edit Product'})
 
 
-@login_required
+@permission_required('has_inventory_access')
 @require_POST
 def product_delete(request, pk):
     product = get_object_or_404(Product, pk=pk)
@@ -99,7 +123,7 @@ def product_delete(request, pk):
     return redirect('product_list')
 
 
-@login_required
+@permission_required('has_pos_access')
 def product_search_api(request):
     query = request.GET.get('q', '').strip()
     if not query or len(query) < 2:

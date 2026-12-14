@@ -42,6 +42,11 @@ class Sale(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['-created_at']),
+            models.Index(fields=['status', '-created_at']),
+            models.Index(fields=['payment_method']),
+        ]
 
     def __str__(self):
         return f"{self.invoice_number} - {self.grand_total}"
@@ -54,22 +59,27 @@ class Sale(models.Model):
     @classmethod
     def generate_invoice_number(cls, doc_prefix: str = 'INV'):
         from django.utils import timezone
+        from accounts.models import siguiente_correlativo
+
         year = timezone.now().year
         prefix = f'{doc_prefix}-{year}-'
         last_sale = cls.objects.filter(
             invoice_number__startswith=prefix
         ).order_by('-invoice_number').first()
-        if last_sale:
-            last_num = int(last_sale.invoice_number.split('-')[-1])
-            new_num = last_num + 1
-        else:
-            new_num = 1
+        max_existente = int(last_sale.invoice_number.split('-')[-1]) if last_sale else 0
+        new_num = siguiente_correlativo(doc_prefix, year, max_existente)
         return f'{prefix}{new_num:06d}'
 
 
 class SaleItem(models.Model):
     sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name='items')
-    product = models.ForeignKey('products.Product', on_delete=models.CASCADE, related_name='sale_items')
+    product = models.ForeignKey(
+        'products.Product', on_delete=models.PROTECT, related_name='sale_items'
+    )
+    # Datos históricos: el comprobante no debe cambiar si el producto se edita.
+    product_name = models.CharField(max_length=200, blank=True)
+    product_sku = models.CharField(max_length=50, blank=True)
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     quantity = models.PositiveIntegerField(default=1)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
     discount = models.DecimalField(max_digits=5, decimal_places=2, default=0)
@@ -79,11 +89,21 @@ class SaleItem(models.Model):
 
     class Meta:
         ordering = ['id']
+        indexes = [
+            models.Index(fields=['sale', 'product']),
+        ]
 
     def __str__(self):
-        return f"{self.product.name} x {self.quantity}"
+        return f"{self.product_name or self.product.name} x {self.quantity}"
 
     def save(self, *args, **kwargs):
+        if self._state.adding and self.product_id:
+            if not self.product_name:
+                self.product_name = self.product.name
+            if not self.product_sku:
+                self.product_sku = self.product.sku
+            if not self.unit_cost:
+                self.unit_cost = self.product.purchase_price
         self.subtotal = self.unit_price * self.quantity
         discount_amt = self.subtotal * (self.discount / Decimal('100'))
         after_discount = self.subtotal - discount_amt
@@ -100,7 +120,9 @@ class StockTransaction(models.Model):
         ('return', 'Return'),
     ]
 
-    product = models.ForeignKey('products.Product', on_delete=models.CASCADE, related_name='stock_transactions')
+    product = models.ForeignKey(
+        'products.Product', on_delete=models.PROTECT, related_name='stock_transactions'
+    )
     transaction_type = models.CharField(max_length=20, choices=TRANSACTION_TYPES)
     quantity = models.IntegerField()
     reference_number = models.CharField(max_length=100, blank=True)
@@ -110,6 +132,10 @@ class StockTransaction(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['product', '-created_at']),
+            models.Index(fields=['reference_number']),
+        ]
 
     def __str__(self):
         return f"{self.product.name} - {self.get_transaction_type_display()} - {self.quantity}"

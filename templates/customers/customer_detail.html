@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% block title %}{{ customer.full_name }} - Customer Detail{% endblock %}
 
@@ -40,7 +41,7 @@
             </div>
             <div>
               <div class="text-muted small">Total Purchases</div>
-              <div class="fw-bold fs-4">{{ customer.total_purchases }}</div>
+              <div class="fw-bold fs-4">{{ customer.purchases_count|default:0 }}</div>
             </div>
           </div>
         </div>
@@ -57,7 +58,7 @@
             </div>
             <div>
               <div class="text-muted small">Total Spending</div>
-              <div class="fw-bold fs-4">{{ customer.total_spending|floatformat:2 }}</div>
+              <div class="fw-bold fs-4">{{ customer.spending_total|default:0|money }}</div>
             </div>
           </div>
         </div>
@@ -156,7 +157,7 @@
                 <tr>
                   <td class="fw-semibold">{{ sale.invoice_number }}</td>
                   <td>{{ sale.created_at|date:"M d, Y" }}</td>
-                  <td class="fw-semibold">{{ sale.grand_total|floatformat:2 }}</td>
+                  <td class="fw-semibold">{{ sale.grand_total|money }}</td>
                   <td>
                     {% if sale.status == 'completed' %}
                     <span class="badge bg-success">Completed</span>
