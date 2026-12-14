@@ -109,3 +109,29 @@ class ConfirmarPedidoHttpTest(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('pendiente', response.json()['error'])
+
+
+class VentaSinCajeroRenderTest(TestCase):
+    """Las ventas registradas desde la tienda online tienen cashier=None."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='admin_render', password='pass123', role='admin'
+        )
+        self.client.force_login(self.admin)
+        self.sale = Sale.objects.create(
+            cashier=None,
+            status='pending',
+            subtotal=Decimal('35.00'),
+            grand_total=Decimal('35.00'),
+        )
+
+    def test_vistas_de_venta_renderizan_sin_cajero(self):
+        for route_name, args in (
+            ('sale_list', []),
+            ('sale_detail', [self.sale.pk]),
+            ('sale_receipt', [self.sale.pk]),
+        ):
+            response = self.client.get(reverse(route_name, args=args))
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'Tienda online')

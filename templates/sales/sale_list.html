@@ -81,7 +81,7 @@
                     <tr>
                         <td><span class="fw-semibold" style="color:#6E8B7A;">{{ sale.invoice_number }}</span></td>
                         <td>{{ sale.customer.full_name|default:"Walk-in" }}</td>
-                        <td>{{ sale.cashier.get_full_name|default:sale.cashier.username }}</td>
+                        <td>{% if sale.cashier %}{{ sale.cashier.get_full_name|default:sale.cashier.username }}{% else %}Tienda online{% endif %}</td>
                         <td>{{ sale.created_at|date:"M d, Y H:i" }}</td>
                         <td><span class="badge bg-light text-dark">{{ sale.get_payment_method_display }}</span></td>
                         <td class="text-end">{{ sale.subtotal|money }}</td>

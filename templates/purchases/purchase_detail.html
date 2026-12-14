@@ -38,7 +38,7 @@
                     </div>
                     <div class="col-md-3">
                         <small class="text-muted d-block">Created By</small>
-                        <strong>{{ purchase.created_by.get_full_name|default:purchase.created_by.username }}</strong>
+                        <strong>{% if purchase.created_by %}{{ purchase.created_by.get_full_name|default:purchase.created_by.username }}{% else %}-{% endif %}</strong>
                     </div>
                     <div class="col-md-3">
                         <small class="text-muted d-block">Payment Status</small>

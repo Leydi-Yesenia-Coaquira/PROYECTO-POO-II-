@@ -46,7 +46,7 @@
         <div class="receipt-info">
             <div><span class="label">N° Comprobante:</span> <strong>{{ sale.invoice_number }}</strong></div>
             <div><span class="label">Fecha:</span> {{ sale.created_at|date:"d/m/Y H:i" }}</div>
-            <div><span class="label">Cajero:</span> {{ sale.cashier.get_full_name|default:sale.cashier.username }}</div>
+            <div><span class="label">Cajero:</span> {% if sale.cashier %}{{ sale.cashier.get_full_name|default:sale.cashier.username }}{% else %}Tienda online{% endif %}</div>
             <div><span class="label">Cliente:</span> {{ sale.customer.full_name|default:"Cliente Mostrador" }}</div>
             {% if sale.customer and sale.customer.document_number %}
             <div><span class="label">{{ sale.customer.document_type }}:</span> {{ sale.customer.document_number }}</div>

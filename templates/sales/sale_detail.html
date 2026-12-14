@@ -41,7 +41,7 @@
                     </div>
                     <div class="col-md-3">
                         <small class="text-muted d-block">Cashier</small>
-                        <strong>{{ sale.cashier.get_full_name|default:sale.cashier.username }}</strong>
+                        <strong>{% if sale.cashier %}{{ sale.cashier.get_full_name|default:sale.cashier.username }}{% else %}Tienda online{% endif %}</strong>
                     </div>
                     <div class="col-md-3">
                         <small class="text-muted d-block">Customer</small>
