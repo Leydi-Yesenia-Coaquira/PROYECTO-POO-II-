@@ -106,22 +106,130 @@
   }
 
   .pos-topbar .customer-select {
-    min-width: 180px;
+    min-width: 240px;
+    position: relative;
   }
 
-  .pos-topbar .customer-select select {
+  .customer-picker {
+    position: relative;
+  }
+
+  .customer-picker-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
     border-radius: 8px;
     border: 2px solid var(--pos-border);
-    padding: 10px 14px;
+    padding: 9px 12px;
     font-size: 0.95rem;
     background: white;
+    color: var(--pos-text);
     cursor: pointer;
+    text-align: left;
   }
 
-  .pos-topbar .customer-select select:focus {
+  .customer-picker-toggle span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 190px;
+  }
+
+  .customer-picker-toggle:focus {
     border-color: var(--pos-primary);
     box-shadow: 0 0 0 3px rgba(74, 107, 93, 0.15);
     outline: none;
+  }
+
+  .customer-picker-panel {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 340px;
+    max-width: 88vw;
+    background: white;
+    border: 1px solid var(--pos-border);
+    border-radius: 10px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+    padding: 8px;
+    z-index: 1055;
+  }
+
+  .customer-picker.open .customer-picker-panel {
+    display: block;
+  }
+
+  #customerSearch {
+    width: 100%;
+    border: 1px solid var(--pos-border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+  }
+
+  #customerSearch:focus {
+    border-color: var(--pos-primary);
+    outline: none;
+  }
+
+  .customer-picker-list {
+    max-height: 280px;
+    overflow-y: auto;
+  }
+
+  .customer-option {
+    display: block;
+    width: 100%;
+    border: none;
+    background: none;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 0.88rem;
+    cursor: pointer;
+    color: var(--pos-text);
+  }
+
+  .customer-option:hover,
+  .customer-option:focus,
+  .customer-option.active {
+    background: var(--pos-soft-sage);
+    outline: none;
+  }
+
+  .customer-option .customer-meta {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--pos-text-muted);
+  }
+
+  .customer-picker-empty {
+    padding: 12px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--pos-text-muted);
+  }
+
+  .customer-picker-new {
+    width: 100%;
+    border: none;
+    border-top: 1px solid var(--pos-border);
+    background: none;
+    color: var(--pos-primary);
+    font-weight: 600;
+    font-size: 0.86rem;
+    padding: 9px;
+    margin-top: 6px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .customer-picker-new:hover {
+    background: var(--pos-soft-sage);
+    border-radius: 7px;
   }
 
   .category-pills {
@@ -883,13 +991,33 @@
         >
       </div>
       <div class="customer-select">
-        <select id="customerSelect" onchange="calculateTotals()">
-          <option value="" data-vip="0" data-doc-type="NONE">Cliente Mostrador</option>
+        <div class="customer-picker" id="customerPicker">
+          <button type="button" class="customer-picker-toggle" id="customerPickerToggle"
+                  aria-haspopup="listbox" aria-expanded="false" title="Buscar cliente (F4)">
+            <i class="bi bi-person-circle"></i>
+            <span id="customerPickerLabel">Cliente Mostrador</span>
+            <i class="bi bi-chevron-down ms-auto"></i>
+          </button>
+          <div class="customer-picker-panel" id="customerPickerPanel">
+            <input type="text" id="customerSearch"
+                   placeholder="Buscar nombre, DNI, RUC o teléfono..."
+                   autocomplete="off">
+            <div class="customer-picker-list" id="customerList" role="listbox"></div>
+            <button type="button" class="customer-picker-new" onclick="openNewCustomerModal()">
+              <i class="bi bi-person-plus"></i> Nuevo cliente
+            </button>
+          </div>
+        </div>
+        <select id="customerSelect" hidden>
+          <option value="" data-vip="0" data-doc-type="NONE" data-name="" data-doc-number="" data-phone="">Cliente Mostrador</option>
           {% for customer in customers %}
           <option
             value="{{ customer.id }}"
             data-vip="{% if customer.is_vip %}1{% else %}0{% endif %}"
             data-doc-type="{{ customer.document_type }}"
+            data-name="{{ customer.full_name|escape }}"
+            data-doc-number="{{ customer.document_number|escape }}"
+            data-phone="{{ customer.phone|escape }}"
           >
             {{ customer.full_name }}{% if customer.is_vip %} [VIP]{% endif %}{% if customer.document_number %} ({{ customer.document_type }}: {{ customer.document_number }}){% endif %}
           </option>
@@ -1198,6 +1326,55 @@
   </div>
 </div>
 
+<!-- Quick New Customer Modal -->
+<div class="modal fade" id="newCustomerModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-person-plus me-2"></i>Nuevo cliente</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <label class="form-label" for="newCustomerName">Nombre completo o razón social *</label>
+          <input type="text" class="form-control" id="newCustomerName" maxlength="200" autocomplete="off">
+        </div>
+        <div class="row g-2">
+          <div class="col-5">
+            <label class="form-label" for="newCustomerDocType">Documento</label>
+            <select class="form-select" id="newCustomerDocType">
+              <option value="DNI">DNI</option>
+              <option value="RUC">RUC</option>
+              <option value="CE">Carnet de extranjería</option>
+              <option value="NONE">Sin documento</option>
+            </select>
+          </div>
+          <div class="col-7">
+            <label class="form-label" for="newCustomerDocNumber">Número</label>
+            <input type="text" class="form-control" id="newCustomerDocNumber" maxlength="20" autocomplete="off">
+          </div>
+        </div>
+        <div class="mt-2">
+          <label class="form-label" for="newCustomerPhone">Teléfono</label>
+          <input type="text" class="form-control" id="newCustomerPhone" maxlength="20" autocomplete="off">
+        </div>
+        <div class="mt-2">
+          <label class="form-label" for="newCustomerEmail">Correo (opcional)</label>
+          <input type="email" class="form-control" id="newCustomerEmail" maxlength="254" autocomplete="off">
+        </div>
+        <div class="alert alert-danger py-2 mt-3 d-none" id="newCustomerError"></div>
+        <div class="form-text mt-2">Los demás datos se completan después desde Clientes.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnSaveCustomer" onclick="saveNewCustomer()">
+          <i class="bi bi-check-lg me-1"></i>Guardar y seleccionar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Hidden CSRF token for AJAX -->
 <input type="hidden" id="csrfToken" value="{{ csrf_token }}">
 {% endblock %}
@@ -1212,6 +1389,7 @@
   const TAX_RATE = parseFloat('{{ store_settings.tax_rate|unlocalize }}') || 0;
   const INVOICE_PREFIX = '{{ store_settings.invoice_prefix|escapejs }}';
   const SALE_URL = '{% url "pos_create_sale" %}';
+  const CUSTOMER_CREATE_URL = '{% url "customer_quick_create" %}';
   const RECEIPT_URL = '{% url "pos_receipt" 0 %}'.replace('/0/', '/');
 
   // ==================== STATE ====================
@@ -1387,6 +1565,219 @@
     div.textContent = str;
     return div.innerHTML;
   }
+
+  // ==================== CUSTOMERS ====================
+  const customerSelectEl = document.getElementById('customerSelect');
+  const customerPickerEl = document.getElementById('customerPicker');
+  const customerPickerToggle = document.getElementById('customerPickerToggle');
+  const customerPickerLabel = document.getElementById('customerPickerLabel');
+  const customerSearchInput = document.getElementById('customerSearch');
+  const customerListEl = document.getElementById('customerList');
+  let customerItems = [];
+  let newCustomerModal = null;
+
+  function refreshCustomerItems() {
+    customerItems = Array.from(customerSelectEl.options).map(option => ({
+      value: option.value,
+      name: option.dataset.name || '',
+      docType: option.dataset.docType || 'NONE',
+      docNumber: option.dataset.docNumber || '',
+      phone: option.dataset.phone || '',
+      vip: option.dataset.vip === '1'
+    }));
+  }
+
+  function customerLabel(item) {
+    if (!item.value) return 'Cliente Mostrador';
+    return item.name + (item.vip ? ' [VIP]' : '');
+  }
+
+  function renderCustomerList(filtro) {
+    const termino = (filtro || '').trim().toLowerCase();
+    const visibles = customerItems.filter(item => {
+      if (!termino) return true;
+      if (!item.value) return 'cliente mostrador'.includes(termino);
+      return item.name.toLowerCase().includes(termino)
+        || item.docNumber.toLowerCase().includes(termino)
+        || item.phone.toLowerCase().includes(termino);
+    });
+
+    customerListEl.innerHTML = '';
+    if (visibles.length === 0) {
+      const vacio = document.createElement('div');
+      vacio.className = 'customer-picker-empty';
+      vacio.textContent = 'Sin coincidencias. Usa «Nuevo cliente» para registrarlo.';
+      customerListEl.appendChild(vacio);
+      return;
+    }
+
+    visibles.forEach(item => {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'customer-option' + (item.value === customerSelectEl.value ? ' active' : '');
+      boton.dataset.value = item.value;
+      boton.setAttribute('role', 'option');
+      boton.textContent = customerLabel(item);
+      const detalles = [];
+      if (item.value && item.docNumber) detalles.push(item.docType + ': ' + item.docNumber);
+      if (item.value && item.phone) detalles.push('Tel. ' + item.phone);
+      if (detalles.length) {
+        const meta = document.createElement('span');
+        meta.className = 'customer-meta';
+        meta.textContent = detalles.join(' · ');
+        boton.appendChild(meta);
+      }
+      boton.addEventListener('click', () => selectCustomer(item.value));
+      customerListEl.appendChild(boton);
+    });
+  }
+
+  function setCustomerLabel() {
+    const seleccionado = customerItems.find(item => item.value === customerSelectEl.value);
+    customerPickerLabel.textContent = seleccionado ? customerLabel(seleccionado) : 'Cliente Mostrador';
+  }
+
+  function selectCustomer(value) {
+    customerSelectEl.value = value || '';
+    setCustomerLabel();
+    closeCustomerPicker();
+    calculateTotals();
+  }
+  window.selectCustomer = selectCustomer;
+
+  function openCustomerPicker() {
+    customerPickerEl.classList.add('open');
+    customerPickerToggle.setAttribute('aria-expanded', 'true');
+    customerSearchInput.value = '';
+    renderCustomerList('');
+    setTimeout(() => customerSearchInput.focus(), 0);
+  }
+
+  function closeCustomerPicker() {
+    customerPickerEl.classList.remove('open');
+    customerPickerToggle.setAttribute('aria-expanded', 'false');
+  }
+
+  customerPickerToggle.addEventListener('click', () => {
+    if (customerPickerEl.classList.contains('open')) {
+      closeCustomerPicker();
+    } else {
+      openCustomerPicker();
+    }
+  });
+
+  customerSearchInput.addEventListener('input', () => renderCustomerList(customerSearchInput.value));
+
+  customerPickerEl.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      closeCustomerPicker();
+      customerPickerToggle.focus();
+    }
+  });
+
+  document.addEventListener('click', event => {
+    if (customerPickerEl.classList.contains('open') && !customerPickerEl.contains(event.target)) {
+      closeCustomerPicker();
+    }
+  });
+
+  function addCustomerOption(cliente) {
+    let option = customerSelectEl.querySelector(`option[value="${cliente.id}"]`);
+    if (!option) {
+      option = document.createElement('option');
+      option.value = String(cliente.id);
+      customerSelectEl.appendChild(option);
+    }
+    option.dataset.vip = cliente.is_vip ? '1' : '0';
+    option.dataset.docType = cliente.document_type || 'NONE';
+    option.dataset.name = cliente.full_name || '';
+    option.dataset.docNumber = cliente.document_number || '';
+    option.dataset.phone = cliente.phone || '';
+    let texto = cliente.full_name + (cliente.is_vip ? ' [VIP]' : '');
+    if (cliente.document_number) {
+      texto += ` (${cliente.document_type}: ${cliente.document_number})`;
+    }
+    option.textContent = texto;
+    refreshCustomerItems();
+  }
+
+  function showNewCustomerError(mensaje) {
+    const caja = document.getElementById('newCustomerError');
+    caja.textContent = mensaje;
+    caja.classList.remove('d-none');
+  }
+
+  window.openNewCustomerModal = function() {
+    closeCustomerPicker();
+    document.getElementById('newCustomerError').classList.add('d-none');
+    newCustomerModal = newCustomerModal || new bootstrap.Modal(document.getElementById('newCustomerModal'));
+    newCustomerModal.show();
+    setTimeout(() => document.getElementById('newCustomerName').focus(), 300);
+  };
+
+  function resetNewCustomerForm() {
+    document.getElementById('newCustomerName').value = '';
+    document.getElementById('newCustomerDocType').value = 'DNI';
+    document.getElementById('newCustomerDocNumber').value = '';
+    document.getElementById('newCustomerPhone').value = '';
+    document.getElementById('newCustomerEmail').value = '';
+    document.getElementById('newCustomerError').classList.add('d-none');
+  }
+
+  window.saveNewCustomer = function() {
+    const boton = document.getElementById('btnSaveCustomer');
+    const nombre = document.getElementById('newCustomerName').value.trim();
+    if (!nombre) {
+      showNewCustomerError('El nombre del cliente es obligatorio.');
+      document.getElementById('newCustomerName').focus();
+      return;
+    }
+
+    const payload = {
+      full_name: nombre,
+      document_type: document.getElementById('newCustomerDocType').value,
+      document_number: document.getElementById('newCustomerDocNumber').value.trim(),
+      phone: document.getElementById('newCustomerPhone').value.trim(),
+      email: document.getElementById('newCustomerEmail').value.trim()
+    };
+
+    boton.disabled = true;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Guardando...';
+
+    fetch(CUSTOMER_CREATE_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCSRFToken(),
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(response => response.json().catch(() => ({})).then(data => {
+      if (!response.ok) throw new Error(data.error || 'No se pudo crear el cliente.');
+      return data;
+    }))
+    .then(data => {
+      addCustomerOption(data.customer);
+      selectCustomer(String(data.customer.id));
+      resetNewCustomerForm();
+      if (newCustomerModal) newCustomerModal.hide();
+      showToast(
+        (data.created ? 'Cliente creado: ' : 'Cliente ya registrado: ') + data.customer.full_name,
+        data.created ? 'success' : 'info'
+      );
+    })
+    .catch(error => {
+      showNewCustomerError(error.message || 'No se pudo crear el cliente.');
+    })
+    .finally(() => {
+      boton.disabled = false;
+      boton.innerHTML = '<i class="bi bi-check-lg me-1"></i>Guardar y seleccionar';
+    });
+  };
+
+  refreshCustomerItems();
 
   // ==================== CALCULATE TOTALS ====================
   function computeStrategyDiscount(subtotal) {
@@ -1606,6 +1997,8 @@
       document.getElementById('cardReference').value = '';
       document.getElementById('bankReference').value = '';
       document.getElementById('otherReference').value = '';
+      // Al cerrar la venta, la siguiente vuelve a Cliente Mostrador.
+      selectCustomer('');
       renderCart();
       calculateTotals();
 
@@ -1696,6 +2089,14 @@
       e.preventDefault();
       document.getElementById('searchInput').focus();
       document.getElementById('searchInput').select();
+    }
+
+    // F4: Buscar / seleccionar cliente
+    if (e.key === 'F4') {
+      e.preventDefault();
+      if (!document.querySelector('.modal.show')) {
+        openCustomerPicker();
+      }
     }
 
     // F9: Complete sale

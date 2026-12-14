@@ -2,6 +2,30 @@ from django import forms
 from .models import Customer
 
 
+class QuickCustomerForm(forms.ModelForm):
+    """Datos mínimos para dar de alta un cliente desde la caja.
+
+    El resto de campos se completa después desde el módulo Clientes.
+    """
+
+    class Meta:
+        model = Customer
+        fields = [
+            'full_name',
+            'document_type',
+            'document_number',
+            'phone',
+            'email',
+        ]
+        labels = {
+            'full_name': 'Nombre',
+            'document_type': 'Tipo de documento',
+            'document_number': 'Número de documento',
+            'phone': 'Teléfono',
+            'email': 'Correo',
+        }
+
+
 class CustomerForm(forms.ModelForm):
     class Meta:
         model = Customer

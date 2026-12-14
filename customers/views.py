@@ -1,12 +1,18 @@
+import json
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
+from django.http import JsonResponse
 from django.views.decorators.http import require_POST
+
+from accounts.decorators import permission_required
+from mype_core.infrastructure.django_repos import DjangoAuditRepository
 from sales.models import Sale
 from .models import Customer
-from .forms import CustomerForm
+from .forms import CustomerForm, QuickCustomerForm
 
 
 def _con_metricas(queryset):
@@ -55,6 +61,92 @@ def customer_create(request):
     else:
         form = CustomerForm()
     return render(request, 'customers/customer_form.html', {'form': form, 'title': 'Add Customer'})
+
+
+def _cliente_json(cliente):
+    """Datos mínimos del cliente para el selector del POS."""
+    return {
+        'id': cliente.pk,
+        'full_name': cliente.full_name,
+        'document_type': cliente.document_type,
+        'document_number': cliente.document_number,
+        'phone': cliente.phone,
+        'is_vip': cliente.is_vip,
+    }
+
+
+def _primer_error_formulario(form):
+    for campo, errores in form.errors.items():
+        etiqueta = form.fields[campo].label if campo in form.fields else ''
+        mensaje = errores[0] if errores else 'Valor inválido.'
+        return f'{etiqueta}: {mensaje}' if etiqueta else mensaje
+    return 'Datos del cliente inválidos.'
+
+
+@permission_required('has_pos_access')
+def customer_quick_create(request):
+    """Alta mínima de cliente desde el POS, sin salir de la caja.
+
+    Devuelve el cliente creado o, si el documento ya existe, el cliente
+    activo existente para no duplicar registros.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido.'}, status=405)
+
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'JSON inválido.'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'error': 'Datos del cliente inválidos.'}, status=400)
+
+    form = QuickCustomerForm(data)
+    if not form.is_valid():
+        return JsonResponse(
+            {
+                'error': _primer_error_formulario(form),
+                'errors': form.errors.get_json_data(),
+            },
+            status=400,
+        )
+
+    documento = (form.cleaned_data.get('document_number') or '').strip()
+    if documento:
+        existente = Customer.objects.filter(
+            document_number__iexact=documento
+        ).first()
+        if existente:
+            if not existente.is_active:
+                return JsonResponse(
+                    {
+                        'error': (
+                            'Existe un cliente desactivado con ese documento '
+                            f'({existente.full_name}). Actívalo desde Clientes.'
+                        ),
+                    },
+                    status=409,
+                )
+            return JsonResponse(
+                {'created': False, 'customer': _cliente_json(existente)},
+                status=200,
+            )
+
+    cliente = form.save(commit=False)
+    if cliente.document_type == 'RUC':
+        cliente.customer_type = 'juridica'
+    cliente.save()
+
+    DjangoAuditRepository().registrar(
+        request.user,
+        'CREATE_CUSTOMER',
+        'Customer',
+        cliente.pk,
+        f'Cliente creado desde el POS: {cliente.full_name}',
+    )
+    return JsonResponse(
+        {'created': True, 'customer': _cliente_json(cliente)},
+        status=201,
+    )
 
 
 @login_required

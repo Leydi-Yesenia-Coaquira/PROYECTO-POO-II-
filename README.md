@@ -33,6 +33,9 @@ Sistema de gestión comercial (POS) para una florería MYPE, desarrollado con **
 ### Punto de venta (POS)
 - Interfaz de dos paneles: grilla de productos y carrito de venta.
 - Búsqueda de productos por nombre, SKU o código de barras.
+- Selector de cliente con búsqueda por nombre, DNI, RUC o teléfono (`F4`) y alta rápida en un modal, sin salir de la caja ni perder el carrito.
+- El alta rápida solo pide nombre, documento, teléfono y correo; si el documento ya existe reutiliza el cliente en lugar de duplicarlo y deja el resto de datos para el módulo Clientes.
+- Al emitir la venta el selector vuelve a «Cliente Mostrador», de modo que la siguiente venta no queda atribuida al cliente anterior.
 - Selección de cliente, tipo de comprobante interno (boleta, factura o nota de venta).
 - Descuentos manuales y estrategias de descuento, recargo por envoltura y tarjeta.
 - Métodos de pago: efectivo, tarjeta, transferencia y otros, con cálculo de vuelto.
@@ -420,6 +423,7 @@ Desde el **POS** (`/pos/`):
 |---|---|
 | `F1` | Ir al punto de venta |
 | `F2` | Enfocar la búsqueda de productos |
+| `F4` | Buscar o cambiar el cliente |
 | `F9` | Completar / emitir la venta |
 | `Esc` | Limpiar búsqueda o cerrar modales |
 | `Ctrl + /` | Enfocar la búsqueda global |
@@ -432,10 +436,13 @@ Flujo típico de venta:
 
 1. Entra a **Punto de Venta**.
 2. Busca el producto y pulsa **Agregar**.
-3. Selecciona cliente y tipo de comprobante.
-4. Aplica descuentos o envoltura si corresponde.
-5. Elige el método de pago e ingresa el monto recibido.
-6. Emite la venta y descarga/imprime el comprobante interno.
+3. Si es una venta de mostrador, deja «Cliente Mostrador». Si el cliente pide boleta o factura, búscalo con `F4` o regístralo con **Nuevo cliente** sin salir de la caja.
+4. Elige el tipo de comprobante (en automático depende del documento del cliente).
+5. Aplica descuentos o envoltura si corresponde.
+6. Elige el método de pago e ingresa el monto recibido.
+7. Emite la venta y descarga/imprime el comprobante interno.
+
+Al terminar, el selector de cliente vuelve a «Cliente Mostrador» para la siguiente venta.
 
 ---
 
@@ -484,6 +491,7 @@ Requiere sesión autenticada (SessionAuthentication).
 | `/api/products/search/` | GET | Buscar productos por nombre, SKU o código de barras |
 | `/api/sales/search/` | GET | Buscar ventas |
 | `/api/sales/create/` | POST | Crear una venta desde el POS |
+| `/customers/quick-create/` | POST | Alta mínima de cliente desde el POS (JSON) |
 
 Ejemplo:
 
@@ -514,7 +522,7 @@ Estos valores se inyectan globalmente mediante `accounts.context_processors.stor
 python manage.py test
 ```
 
-La suite incluye **115 pruebas**: modelos, patrones (Strategy/Factory/Decorator/Repository), permisos por rol, integridad de stock, kardex, snapshots históricos y correlativos, exportaciones CSV/PDF de todos los reportes, presets de fechas, caché compartida, respaldos, servido de media de respaldo, verificación de despliegue, protecciones del sembrado y pruebas de rendimiento que verifican un número constante de consultas por reporte.
+La suite incluye **124 pruebas**: modelos, patrones (Strategy/Factory/Decorator/Repository), permisos por rol, integridad de stock, kardex, snapshots históricos y correlativos, exportaciones CSV/PDF de todos los reportes, presets de fechas, caché compartida, respaldos, alta rápida de clientes desde el POS, servido de media de respaldo, verificación de despliegue, protecciones del sembrado y pruebas de rendimiento que verifican un número constante de consultas por reporte.
 
 O por aplicación:
 

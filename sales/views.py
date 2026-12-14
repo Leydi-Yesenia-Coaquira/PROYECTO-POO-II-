@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 def pos_view(request):
     products = Product.objects.filter(is_active=True, stock_quantity__gt=0).select_related('category', 'brand')
     categories = Category.objects.filter(is_active=True)
-    customers = Customer.objects.filter(is_active=True)
+    customers = Customer.objects.filter(is_active=True).order_by('full_name')
     store_settings = StoreSettings.load()
 
     category_id = request.GET.get('category')
