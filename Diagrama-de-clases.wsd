@@ -1,0 +1,118 @@
+@startuml clases_floreria
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam monochrome true
+title Florería Bella Flor MYPE - Núcleo POO y tienda online
+
+package "mype_core.domain" {
+  class ClienteDTO <<dataclass>>
+  class ProductoDTO <<dataclass>>
+  class LineaPedidoDTO <<dataclass>>
+  class PedidoDTO <<dataclass>>
+}
+
+package "mype_core.patterns" {
+  abstract class DescuentoStrategy {
+    + {abstract} calcular_descuento(): Decimal
+  }
+  class SinDescuentoStrategy
+  class DescuentoPorVolumenStrategy
+  class DescuentoClienteVIPStrategy
+  class DescuentoPorcentajeStrategy
+  class DescuentoMontoFijoStrategy
+
+  abstract class Comprobante {
+    + validar_datos_cliente(cliente): None
+    + a_dict(): dict
+  }
+  class BoletaInterna
+  class FacturaInterna
+  class NotaVentaInterna
+  class ComprobanteFactory {
+    + {static} registrar(clase): None
+    + {static} resolver_tipo(tipo, cliente): str
+    + {static} crear(...): Comprobante
+  }
+
+  abstract class MontoVentaComponente {
+    + {abstract} calcular_total(): Decimal
+  }
+  class MontoVentaBase
+  abstract class MontoVentaDecorator
+  class EmpaqueRegaloDecorator
+
+  interface "Repository<T>" as Repository {
+    + agregar(entidad: T): T
+    + obtener(id: int): T
+    + listar(**filtros): list<T>
+    + eliminar(id: int): bool
+  }
+  interface ProductoRepository {
+    + descontar_stock(...): None
+    + restaurar_stock(...): None
+  }
+  interface PedidoRepository {
+    + registrar_venta(...): Sale
+    + actualizar_estado(id, estado): Sale
+  }
+}
+
+package "mype_core.services" {
+  class VentaService {
+    + crear_venta(...): ResultadoVenta
+    + confirmar_pedido(id, usuario): Sale
+    + anular_venta(id, usuario): Sale
+  }
+}
+
+package "mype_core.infrastructure" {
+  class DjangoProductoRepository
+  class DjangoPedidoRepository
+}
+
+package "tienda" {
+  class Carrito {
+    - _datos: dict
+    + agregar(producto, cantidad): int
+    + actualizar(producto, cantidad): int
+    + quitar(producto_id): None
+    + vaciar(): None
+    + items(): list<ItemCarrito>
+    + total(): Decimal
+    + para_venta(): list<dict>
+  }
+  class ItemCarrito <<dataclass>> {
+    + producto: Product
+    + cantidad: int
+    + precio_unitario: Decimal
+    + subtotal: Decimal
+  }
+  class PedidoForm
+}
+
+DescuentoStrategy <|-- SinDescuentoStrategy
+DescuentoStrategy <|-- DescuentoPorVolumenStrategy
+DescuentoStrategy <|-- DescuentoClienteVIPStrategy
+DescuentoStrategy <|-- DescuentoPorcentajeStrategy
+DescuentoStrategy <|-- DescuentoMontoFijoStrategy
+Comprobante <|-- BoletaInterna
+Comprobante <|-- FacturaInterna
+Comprobante <|-- NotaVentaInterna
+ComprobanteFactory ..> Comprobante : crea
+MontoVentaComponente <|-- MontoVentaBase
+MontoVentaComponente <|-- MontoVentaDecorator
+MontoVentaDecorator <|-- EmpaqueRegaloDecorator
+MontoVentaDecorator o-- MontoVentaComponente : envuelve
+Repository <|-- ProductoRepository
+Repository <|-- PedidoRepository
+ProductoRepository <|.. DjangoProductoRepository
+PedidoRepository <|.. DjangoPedidoRepository
+VentaService --> ProductoRepository
+VentaService --> PedidoRepository
+VentaService ..> DescuentoStrategy
+VentaService ..> ComprobanteFactory
+VentaService ..> EmpaqueRegaloDecorator
+Carrito "1" *-- "0..*" ItemCarrito
+Carrito ..> VentaService : para_venta()
+PedidoForm ..> VentaService : datos del pedido
+@enduml
