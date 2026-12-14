@@ -1,0 +1,34 @@
+{% extends 'tienda/base_tienda.html' %}
+{% load tienda_extras %}
+{% block title %}¡Pedido recibido!{% endblock %}
+
+{% block content %}
+<div class="container" style="padding:48px 12px">
+    <div class="t-panel" style="max-width:640px;margin:0 auto;text-align:center">
+        <div class="t-exito"><i class="bi bi-flower1"></i></div>
+        <h1 style="font-size:2.5rem;margin:10px 0 6px">¡Gracias por tu pedido!</h1>
+        <p style="color:var(--ink-soft)">Recibimos tu pedido. Te escribiremos al celular para confirmarlo y coordinar el pago.</p>
+
+        <div class="t-numero">
+            <span>Tu número de pedido</span>
+            <strong>{{ venta.invoice_number }}</strong>
+        </div>
+
+        <div style="text-align:left">
+            {% for it in items %}
+                <div class="t-mini"><span>{{ it.quantity }} × {{ it.product.name }}</span><span>{{ it.total|soles }}</span></div>
+            {% endfor %}
+            {% if venta.packaging_fee %}<div class="t-mini"><span>Empaque de regalo</span><span>{{ venta.packaging_fee|soles }}</span></div>{% endif %}
+            <div class="t-totales" style="max-width:none">
+                <div class="total"><span>Total</span><span>{{ venta.grand_total|soles }}</span></div>
+            </div>
+        </div>
+
+        <p class="t-nota" style="margin-top:18px">
+            Guarda tu número de pedido. Con él y tu documento puedes ver el estado en
+            <a href="{% url 'tienda_ingresar' %}">Mis compras</a>.
+        </p>
+        <a href="{% url 'tienda_catalogo' %}" class="t-btn" style="margin-top:8px">Seguir viendo flores</a>
+    </div>
+</div>
+{% endblock %}

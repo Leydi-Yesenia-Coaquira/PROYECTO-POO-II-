@@ -1,0 +1,70 @@
+{% extends 'tienda/base_tienda.html' %}
+{% load tienda_extras %}
+{% block title %}{{ producto.name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="t-detalle">
+        <div class="t-card-img">
+            {% if producto.image %}
+                <img src="{{ producto.image.url }}" alt="{{ producto.name }}">
+            {% else %}
+                <i class="bi bi-flower3 placeholder"></i>
+            {% endif %}
+            {% if producto.tiene_descuento and producto.disponible %}
+                <span class="t-badge">-{{ producto.discount|floatformat:0 }}%</span>
+            {% endif %}
+        </div>
+
+        <div>
+            <a href="{% url 'tienda_catalogo' %}{% if producto.category %}?categoria={{ producto.category.slug }}{% endif %}" class="t-card-cat" style="text-decoration:none">
+                <i class="bi bi-arrow-left"></i> {% if producto.category %}{{ producto.category.name }}{% else %}Catálogo{% endif %}
+            </a>
+            <h1>{{ producto.name }}</h1>
+
+            <div class="t-precio">
+                <span class="actual">{{ producto.precio_final|soles }}</span>
+                {% if producto.tiene_descuento %}<span class="anterior">{{ producto.selling_price|soles }}</span>{% endif %}
+            </div>
+
+            <p style="margin-top:12px">
+                {% if producto.disponible %}
+                    <span class="t-estado disponible"><i class="bi bi-check-circle"></i> Disponible</span>
+                {% else %}
+                    <span class="t-estado agotado"><i class="bi bi-x-circle"></i> Agotado por ahora</span>
+                {% endif %}
+            </p>
+
+            {% if producto.description %}
+                <div class="descripcion">{{ producto.description }}</div>
+            {% endif %}
+
+            {% if producto.disponible %}
+            <form method="post" action="{% url 'tienda_carrito_agregar' producto.pk %}" class="t-agregar">
+                {% csrf_token %}
+                <label for="cantidad">Cantidad</label>
+                <input type="number" id="cantidad" name="cantidad" value="1" min="1" max="{{ producto.stock_quantity }}">
+                <button type="submit" class="t-btn"><i class="bi bi-bag-plus"></i> Agregar al carrito</button>
+            </form>
+            {% if en_carrito %}
+                <p class="t-nota"><i class="bi bi-check2"></i> Ya tienes {{ en_carrito }} en tu <a href="{% url 'tienda_carrito' %}">carrito</a>.</p>
+            {% endif %}
+            {% else %}
+            <div class="t-aviso">
+                <i class="bi bi-info-circle"></i>
+                <div>Este producto está agotado por ahora. Mira otras opciones abajo.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if relacionados %}
+    <h2 style="font-size:1.9rem">También te puede gustar</h2>
+    <div class="t-grid">
+        {% for p in relacionados %}
+            {% include 'tienda/_tarjeta.html' %}
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

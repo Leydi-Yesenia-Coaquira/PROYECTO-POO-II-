@@ -20,6 +20,7 @@ urlpatterns = [
     path('inventory/', include('inventory.urls')),
     path('reports/', include('reports.urls')),
     path('api/', include('sales.api_urls')),
+    path('tienda/', include('tienda.urls')),
 ]
 
 handler404 = 'accounts.views.custom_404'

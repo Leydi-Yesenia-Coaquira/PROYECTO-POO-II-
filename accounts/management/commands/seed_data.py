@@ -6,6 +6,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.core.management import call_command
 from django.utils.text import slugify
 
 from accounts.models import AuditLog, StoreSettings
@@ -50,6 +51,9 @@ class Command(BaseCommand):
         self.create_demo_sales()
         self.create_demo_adjustments()
 
+        # Pone a cada producto su foto desde la carpeta fotos_productos/
+        call_command('cargar_fotos', stdout=self.stdout)
+        
         self.stdout.write(self.style.SUCCESS('Base de datos amplia de Florería MYPE lista!'))
 
     def reset_demo_data(self):

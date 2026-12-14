@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
+from accounts.decorators import acceso_requerido
 from django.http import HttpResponse
 from django.db.models import Sum, Count, F, Q
 from django.utils import timezone
@@ -22,7 +22,7 @@ def _parse_date(date_str, default=None):
         return default
 
 
-@login_required
+@acceso_requerido('has_reports_access')
 def sales_report(request):
     today = timezone.now().date()
     date_from = _parse_date(request.GET.get('date_from'), today - timedelta(days=30))
@@ -100,7 +100,7 @@ def _construir_reporte_ventas(request):
     return ReporteTotalesDecorator(base), date_from, date_to
 
 
-@login_required
+@acceso_requerido('has_reports_access')
 def sales_report_export_csv(request):
     reporte_con_totales, date_from, date_to = _construir_reporte_ventas(request)
     contenido = ReporteCSVDecorator(reporte_con_totales).exportar()
@@ -109,7 +109,7 @@ def sales_report_export_csv(request):
     return response
 
 
-@login_required
+@acceso_requerido('has_reports_access')
 def sales_report_export_pdf(request):
     reporte_con_totales, date_from, date_to = _construir_reporte_ventas(request)
     contenido = ReportePDFDecorator(reporte_con_totales).exportar()
@@ -118,7 +118,7 @@ def sales_report_export_pdf(request):
     return response
 
 
-@login_required
+@acceso_requerido('has_reports_access')
 def product_report(request):
     from products.models import Product
     from sales.models import SaleItem
@@ -154,7 +154,7 @@ def product_report(request):
     return render(request, 'reports/product_report.html', context)
 
 
-@login_required
+@acceso_requerido('has_reports_access')
 def inventory_report(request):
     from products.models import Product
     from django.db.models import F
@@ -187,7 +187,7 @@ def inventory_report(request):
     return render(request, 'reports/inventory_report.html', context)
 
 
-@login_required
+@acceso_requerido('has_reports_access')
 def customer_report(request):
     from customers.models import Customer
     from sales.models import Sale
@@ -224,7 +224,7 @@ def customer_report(request):
     return render(request, 'reports/customer_report.html', context)
 
 
-@login_required
+@acceso_requerido('has_reports_access')
 def profit_report(request):
     today = timezone.now().date()
     date_from = _parse_date(request.GET.get('date_from'), today - timedelta(days=30))

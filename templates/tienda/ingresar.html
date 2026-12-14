@@ -1,0 +1,38 @@
+{% extends 'tienda/base_tienda.html' %}
+{% block title %}Consulta tus compras{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="t-panel t-ingresar">
+        <div class="t-eyebrow">Mis compras</div>
+        <h1 style="font-size:2.2rem">Consulta tus compras</h1>
+        <p style="color:var(--tinta-suave)">
+            Ingresa tu documento y el número de <strong>cualquiera</strong> de tus comprobantes
+            para ver tu historial y descargar tus boletas o facturas.
+        </p>
+
+        {% if bloqueado %}
+            <div class="t-mensaje error">
+                <i class="bi bi-lock"></i>
+                Hiciste demasiados intentos. Por seguridad, vuelve a intentarlo en {{ minutos_restantes }} minuto{{ minutos_restantes|pluralize }}.
+            </div>
+        {% else %}
+            <form method="post" class="t-form">
+                {% csrf_token %}
+                <label for="documento">DNI, RUC o Carnet de Extranjería</label>
+                <input type="text" id="documento" name="documento" value="{{ documento }}"
+                       inputmode="numeric" autocomplete="off" required maxlength="20" placeholder="Ej. 45998877">
+
+                <label for="comprobante">Número de comprobante</label>
+                <input type="text" id="comprobante" name="comprobante" value="{{ comprobante }}"
+                       autocomplete="off" required maxlength="50" placeholder="Ej. BOL-2026-000022">
+                <div class="ayuda"><i class="bi bi-info-circle"></i> Está impreso arriba de tu boleta, factura o nota de venta.</div>
+
+                <button type="submit" class="t-btn" style="width:100%;margin-top:22px">
+                    <i class="bi bi-search"></i> Ver mis compras
+                </button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'tienda/base_tienda.html' %}
+{% load tienda_extras %}
+{% block title %}{{ venta.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="container" style="padding:36px 12px 48px">
+    <a href="{% url 'tienda_mis_compras' %}" style="text-decoration:none"><i class="bi bi-arrow-left"></i> Volver a mis compras</a>
+
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:14px 0 22px">
+        <div>
+            <div class="t-eyebrow">{{ venta.get_receipt_type_display }}</div>
+            <h1 style="font-size:2.4rem;margin:0">{{ venta.invoice_number }}</h1>
+            <span style="color:var(--tinta-suave)">{{ venta.created_at|date:"d/m/Y H:i" }} · Pago: {{ venta.payment_method|pago_es }}</span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+            <span class="t-estado {{ venta.status }}">{{ venta.status|estado_es }}</span>
+            <a href="{% url 'tienda_compra_pdf' venta.pk %}" class="t-btn" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Descargar PDF</a>
+        </div>
+    </div>
+
+    <div class="t-panel">
+        <div class="t-tabla-wrap">
+            <table class="t-tabla">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th class="num">Cant.</th>
+                        <th class="num">Precio unit.</th>
+                        <th class="num">Desc.</th>
+                        <th class="num">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for it in items %}
+                    <tr>
+                        <td>{{ it.product.name }}</td>
+                        <td class="num">{{ it.quantity }}</td>
+                        <td class="num">{{ it.unit_price|soles }}</td>
+                        <td class="num">{% if it.discount %}{{ it.discount|floatformat:0 }}%{% else %}—{% endif %}</td>
+                        <td class="num"><strong>{{ it.total|soles }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="t-totales">
+            <div><span>Subtotal</span><span>{{ venta.subtotal|soles }}</span></div>
+            {% if venta.discount_amount %}<div><span>Descuento</span><span>- {{ venta.discount_amount|soles }}</span></div>{% endif %}
+            {% if venta.packaging_fee %}<div><span>Empaque de regalo</span><span>{{ venta.packaging_fee|soles }}</span></div>{% endif %}
+            <div><span>IGV</span><span>{{ venta.tax_amount|soles }}</span></div>
+            <div class="total"><span>Total</span><span>{{ venta.grand_total|soles }}</span></div>
+        </div>
+    </div>
+</div>
+{% endblock %}

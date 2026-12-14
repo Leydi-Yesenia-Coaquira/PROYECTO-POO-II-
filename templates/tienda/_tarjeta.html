@@ -1,0 +1,23 @@
+{% load tienda_extras %}
+<a href="{% url 'tienda_producto' p.slug %}" class="t-card">
+    <div class="t-card-img">
+        {% if p.image %}
+            <img src="{{ p.image.url }}" alt="{{ p.name }}" loading="lazy">
+        {% else %}
+            <i class="bi bi-flower3 placeholder"></i>
+        {% endif %}
+        {% if not p.disponible %}
+            <span class="t-badge agotado">Agotado</span>
+        {% elif p.tiene_descuento %}
+            <span class="t-badge">-{{ p.discount|floatformat:0 }}%</span>
+        {% endif %}
+    </div>
+    <div class="t-card-body">
+        {% if p.category %}<span class="t-card-cat">{{ p.category.name }}</span>{% endif %}
+        <span class="t-card-nombre">{{ p.name }}</span>
+        <div class="t-precio">
+            <span class="actual">{{ p.precio_final|soles }}</span>
+            {% if p.tiene_descuento %}<span class="anterior">{{ p.selling_price|soles }}</span>{% endif %}
+        </div>
+    </div>
+</a>

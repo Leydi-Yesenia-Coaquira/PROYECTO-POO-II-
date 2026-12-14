@@ -8,9 +8,11 @@ SECRET_KEY = os.environ.get(
     'django-insecure-pos-system-dev-key-change-in-production-2026',
 )
 
-DEBUG = True
+# Para desarrollo quedan los valores por defecto. En un servidor real se
+# definen las variables de entorno DJANGO_DEBUG=False y DJANGO_ALLOWED_HOSTS.
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -32,6 +34,7 @@ INSTALLED_APPS = [
     'purchases',
     'inventory',
     'reports',
+        'tienda',
 ]
 
 MIDDLEWARE = [

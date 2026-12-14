@@ -1,0 +1,5 @@
+<div class="t-campo">
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo }}
+    {% if campo.errors %}<div class="t-error">{{ campo.errors|join:" " }}</div>{% endif %}
+</div>

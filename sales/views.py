@@ -1,23 +1,25 @@
 import json
+import logging
 from decimal import Decimal
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import HttpResponse, JsonResponse
-from django.db.models import Sum, Q
-from django.utils import timezone
+from django.db.models import Q
 
 from mype_core.domain import ClienteDTO, DatosInvalidosError, StockInsuficienteError
 from mype_core.patterns.factory import ComprobanteFactory, generar_comprobante_pdf
 from mype_core.services.venta_service import VentaService
-from .models import Sale, SaleItem, StockTransaction
+from accounts.models import StoreSettings
+from categories.models import Category
+from customers.models import Customer
+from products.models import Product
+from .models import Sale
 
+logger = logging.getLogger(__name__)
 
 @login_required
 def pos_view(request):
-    from products.models import Product
-    from categories.models import Category
-    from customers.models import Customer
-    from accounts.models import StoreSettings
 
     products = Product.objects.filter(is_active=True, stock_quantity__gt=0).select_related('category', 'brand')
     categories = Category.objects.filter(is_active=True)
@@ -87,8 +89,9 @@ def pos_create_sale(request):
         )
     except (DatosInvalidosError, StockInsuficienteError) as exc:
         return JsonResponse({'error': str(exc)}, status=400)
-    except Exception as exc:
-        return JsonResponse({'error': str(exc)}, status=500)
+    except Exception:
+        logger.exception('Error al crear una venta')
+        return JsonResponse({'error': 'Ocurrió un error inesperado al registrar la venta.'}, status=500)
 
     sale = resultado.venta
     return JsonResponse({
@@ -109,8 +112,6 @@ def pos_create_sale(request):
 
 @login_required
 def sale_list(request):
-    from django.core.paginator import Paginator
-    from customers.models import Customer
 
     query = request.GET.get('q', '')
     date_from = request.GET.get('date_from', '')
@@ -168,8 +169,9 @@ def sale_cancel(request, pk):
         return JsonResponse({'success': True})
     except DatosInvalidosError as exc:
         return JsonResponse({'error': str(exc)}, status=400)
-    except Exception as exc:
-        return JsonResponse({'error': str(exc)}, status=500)
+    except Exception:
+        logger.exception('Error al anular la venta %s', pk)
+        return JsonResponse({'error': 'Ocurrió un error inesperado al anular la venta.'}, status=500)
 
 
 @login_required
@@ -182,8 +184,9 @@ def sale_confirm(request, pk):
         return JsonResponse({'success': True})
     except DatosInvalidosError as exc:
         return JsonResponse({'error': str(exc)}, status=400)
-    except Exception as exc:
-        return JsonResponse({'error': str(exc)}, status=500)
+    except Exception:
+        logger.exception('Error al confirmar el pedido %s', pk)
+        return JsonResponse({'error': 'Ocurrió un error inesperado al confirmar el pedido.'}, status=500)
 
 
 @login_required
@@ -193,7 +196,6 @@ def sale_receipt(request, pk):
         pk=pk
     )
     items = sale.items.select_related('product').all()
-    from accounts.models import StoreSettings
     store_settings = StoreSettings.load()
     return render(request, 'sales/receipt.html', {
         'sale': sale,
@@ -248,7 +250,6 @@ def sale_pdf(request, pk):
         fecha_emision=sale.created_at,
         items=items,
     )
-    from accounts.models import StoreSettings
     st = StoreSettings.load()
     pdf_bytes = generar_comprobante_pdf(
         comprobante,

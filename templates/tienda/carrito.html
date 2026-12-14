@@ -1,0 +1,53 @@
+{% extends 'tienda/base_tienda.html' %}
+{% load tienda_extras %}
+{% block title %}Tu carrito{% endblock %}
+
+{% block content %}
+<div class="container" style="padding:36px 12px 48px">
+    <div class="t-eyebrow">Tu carrito</div>
+    <h1 style="font-size:2.4rem;margin:0 0 22px">Flores que elegiste</h1>
+
+    {% if items %}
+    <div class="t-checkout">
+        <div class="t-panel">
+            {% for item in items %}
+            <div class="t-linea">
+                <div class="t-linea-img">
+                    {% if item.producto.image %}<img src="{{ item.producto.image.url }}" alt="{{ item.producto.name }}">{% else %}<i class="bi bi-flower3"></i>{% endif %}
+                </div>
+                <div class="t-linea-info">
+                    <a href="{% url 'tienda_producto' item.producto.slug %}" class="t-card-nombre" style="text-decoration:none;color:var(--ink)">{{ item.producto.name }}</a>
+                    <span style="color:var(--ink-soft)">{{ item.precio_unitario|soles }} c/u</span>
+                </div>
+                <form method="post" action="{% url 'tienda_carrito_actualizar' item.producto.pk %}" class="t-linea-cant">
+                    {% csrf_token %}
+                    <input type="number" name="cantidad" value="{{ item.cantidad }}" min="0" max="{{ item.producto.stock_quantity }}" aria-label="Cantidad" onchange="this.form.submit()">
+                </form>
+                <strong class="t-linea-total">{{ item.subtotal|soles }}</strong>
+                <form method="post" action="{% url 'tienda_carrito_quitar' item.producto.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="t-quitar" title="Quitar"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="t-panel t-resumen-pedido">
+            <h2 style="font-size:1.6rem;margin-top:0">Resumen</h2>
+            <div class="t-totales" style="max-width:none">
+                <div class="total"><span>Total</span><span>{{ total|soles }}</span></div>
+            </div>
+            <p class="t-nota">El empaque de regalo y la fecha de entrega los eliges en el siguiente paso.</p>
+            <a href="{% url 'tienda_checkout' %}" class="t-btn" style="width:100%">Continuar con el pedido <i class="bi bi-arrow-right"></i></a>
+            <a href="{% url 'tienda_catalogo' %}" class="t-btn secundario" style="width:100%;margin-top:10px">Seguir comprando</a>
+        </div>
+    </div>
+    {% else %}
+    <div class="t-panel t-vacio">
+        <i class="bi bi-bag-heart"></i>
+        Tu carrito está vacío.<br><br>
+        <a href="{% url 'tienda_catalogo' %}" class="t-btn">Ver el catálogo</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

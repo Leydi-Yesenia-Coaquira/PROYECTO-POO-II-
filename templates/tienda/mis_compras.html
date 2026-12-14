@@ -1,0 +1,69 @@
+{% extends 'tienda/base_tienda.html' %}
+{% load tienda_extras %}
+{% block title %}Mis compras{% endblock %}
+
+{% block content %}
+<div class="container" style="padding:36px 12px 48px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+        <div>
+            <div class="t-eyebrow">Mis compras</div>
+            <h1 style="font-size:2.4rem;margin:0">Hola, {{ cliente.full_name }}{% if cliente.is_vip %} <span class="t-estado completed" style="font-family:Jost;font-size:.85rem;vertical-align:middle"><i class="bi bi-star-fill"></i> Cliente VIP</span>{% endif %}</h1>
+        </div>
+        <form method="post" action="{% url 'tienda_salir' %}">
+            {% csrf_token %}
+            <button type="submit" class="t-btn secundario pequeno"><i class="bi bi-box-arrow-right"></i> Salir</button>
+        </form>
+    </div>
+
+    <div class="t-resumen">
+        <div class="dato"><span>Compras realizadas</span><strong>{{ cantidad_compras }}</strong></div>
+        <div class="dato"><span>Total comprado</span><strong>{{ total_gastado|soles }}</strong></div>
+        <div class="dato"><span>Pedidos pendientes</span><strong>{{ pedidos_pendientes }}</strong></div>
+    </div>
+
+    <div class="t-panel">
+        {% if pagina.object_list %}
+        <div class="t-tabla-wrap">
+            <table class="t-tabla">
+                <thead>
+                    <tr>
+                        <th>Comprobante</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                        <th class="num">Total</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in pagina.object_list %}
+                    <tr>
+                        <td>
+                            <strong>{{ v.invoice_number }}</strong><br>
+                            <small style="color:var(--tinta-suave)">{{ v.get_receipt_type_display }}</small>
+                        </td>
+                        <td>{{ v.created_at|date:"d/m/Y H:i" }}</td>
+                        <td><span class="t-estado {{ v.status }}">{{ v.status|estado_es }}</span></td>
+                        <td class="num"><strong>{{ v.grand_total|soles }}</strong></td>
+                        <td class="num">
+                            <a href="{% url 'tienda_compra_detalle' v.pk %}" class="t-btn secundario pequeno">Ver</a>
+                            <a href="{% url 'tienda_compra_pdf' v.pk %}" class="t-btn pequeno" target="_blank" title="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagina.has_other_pages %}
+        <div class="t-paginacion" style="margin:20px 0 0">
+            {% if pagina.has_previous %}<a class="t-btn secundario pequeno" href="?page={{ pagina.previous_page_number }}"><i class="bi bi-arrow-left"></i></a>{% endif %}
+            <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            {% if pagina.has_next %}<a class="t-btn secundario pequeno" href="?page={{ pagina.next_page_number }}"><i class="bi bi-arrow-right"></i></a>{% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+            <div class="t-vacio"><i class="bi bi-bag-heart"></i>Todavía no tienes compras registradas.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

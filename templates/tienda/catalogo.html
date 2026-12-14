@@ -1,0 +1,64 @@
+{% extends 'tienda/base_tienda.html' %}
+{% block title %}{% if categoria_actual %}{{ categoria_actual.name }}{% else %}Catálogo{% endif %}{% endblock %}
+
+{% block content %}
+<section class="t-hero">
+    <div class="container">
+        <div class="t-eyebrow">Catálogo de flores</div>
+        <h1>{% if categoria_actual %}{{ categoria_actual.name }}{% else %}Flores frescas para <em>cada momento</em>{% endif %}</h1>
+        <p>
+            {% if categoria_actual and categoria_actual.description %}{{ categoria_actual.description }}
+            {% else %}Ramos, arreglos, plantas y detalles. Elige tus flores, haz tu pedido en línea y te las llevamos el día que quieras.{% endif %}
+        </p>
+
+        <form method="get" class="t-buscador">
+            {% if categoria_actual %}<input type="hidden" name="categoria" value="{{ categoria_actual.slug }}">{% endif %}
+            <input type="search" name="q" value="{{ busqueda }}" placeholder="Buscar rosas, orquídeas, ramos...">
+            <select name="orden" onchange="this.form.submit()" aria-label="Ordenar">
+                <option value="recientes" {% if orden == 'recientes' %}selected{% endif %}>Más recientes</option>
+                <option value="precio_asc" {% if orden == 'precio_asc' %}selected{% endif %}>Precio: menor a mayor</option>
+                <option value="precio_desc" {% if orden == 'precio_desc' %}selected{% endif %}>Precio: mayor a menor</option>
+                <option value="nombre" {% if orden == 'nombre' %}selected{% endif %}>Nombre (A-Z)</option>
+            </select>
+            <button type="submit" class="t-btn"><i class="bi bi-search"></i> Buscar</button>
+        </form>
+    </div>
+</section>
+
+<div class="container">
+    <div class="t-chips">
+        <a href="{% url 'tienda_catalogo' %}{% if busqueda %}?q={{ busqueda|urlencode }}{% endif %}" class="t-chip {% if not categoria_actual %}activo{% endif %}">Todo</a>
+        {% for c in categorias %}
+        <a href="?categoria={{ c.slug }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}" class="t-chip {% if categoria_actual and categoria_actual.pk == c.pk %}activo{% endif %}">
+            {{ c.name }}<small>{{ c.total }}</small>
+        </a>
+        {% endfor %}
+    </div>
+
+    {% if pagina.object_list %}
+        <div class="t-grid">
+            {% for p in pagina.object_list %}
+                {% include 'tienda/_tarjeta.html' %}
+            {% endfor %}
+        </div>
+
+        {% if pagina.has_other_pages %}
+        <div class="t-paginacion">
+            {% if pagina.has_previous %}
+                <a class="t-btn secundario pequeno" href="?page={{ pagina.previous_page_number }}{% if categoria_actual %}&categoria={{ categoria_actual.slug }}{% endif %}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}&orden={{ orden }}"><i class="bi bi-arrow-left"></i> Anterior</a>
+            {% endif %}
+            <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            {% if pagina.has_next %}
+                <a class="t-btn secundario pequeno" href="?page={{ pagina.next_page_number }}{% if categoria_actual %}&categoria={{ categoria_actual.slug }}{% endif %}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}&orden={{ orden }}">Siguiente <i class="bi bi-arrow-right"></i></a>
+            {% endif %}
+        </div>
+        {% endif %}
+    {% else %}
+        <div class="t-vacio">
+            <i class="bi bi-search-heart"></i>
+            No encontramos productos{% if busqueda %} para "{{ busqueda }}"{% endif %}.<br>
+            <a href="{% url 'tienda_catalogo' %}">Ver todo el catálogo</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

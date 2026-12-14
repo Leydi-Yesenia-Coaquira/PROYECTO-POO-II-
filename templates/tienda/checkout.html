@@ -1,0 +1,55 @@
+{% extends 'tienda/base_tienda.html' %}
+{% load tienda_extras %}
+{% block title %}Datos del pedido{% endblock %}
+
+{% block content %}
+<div class="container" style="padding:36px 12px 48px">
+    <a href="{% url 'tienda_carrito' %}" style="text-decoration:none"><i class="bi bi-arrow-left"></i> Volver al carrito</a>
+    <h1 style="font-size:2.4rem;margin:10px 0 22px">Datos de tu pedido</h1>
+
+    <form method="post" class="t-checkout" novalidate>
+        {% csrf_token %}
+        <div class="t-panel t-form">
+            {% if form.non_field_errors %}<div class="t-mensaje error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+            <h2 class="t-subtitulo">1. Tus datos</h2>
+            {% include 'tienda/_campo.html' with campo=form.nombre_completo %}
+            <div class="t-fila">
+                {% include 'tienda/_campo.html' with campo=form.tipo_documento %}
+                {% include 'tienda/_campo.html' with campo=form.numero_documento %}
+            </div>
+            <div class="t-fila">
+                {% include 'tienda/_campo.html' with campo=form.telefono %}
+                {% include 'tienda/_campo.html' with campo=form.email %}
+            </div>
+
+            <h2 class="t-subtitulo">2. Entrega</h2>
+            {% include 'tienda/_campo.html' with campo=form.direccion_entrega %}
+            {% include 'tienda/_campo.html' with campo=form.fecha_entrega %}
+            {% include 'tienda/_campo.html' with campo=form.dedicatoria %}
+            <label class="t-check">{{ form.empaque_regalo }} {{ form.empaque_regalo.label }}</label>
+
+            <h2 class="t-subtitulo">3. Pago</h2>
+            <div class="t-opciones">
+                {% for opcion in form.metodo_pago %}
+                    <label class="t-opcion">{{ opcion.tag }} {{ opcion.choice_label }}</label>
+                {% endfor %}
+            </div>
+            {% if form.metodo_pago.errors %}<div class="t-error">{{ form.metodo_pago.errors|join:" " }}</div>{% endif %}
+            <p class="t-nota">No cobramos nada aquí. Te escribiremos al celular para confirmar el pedido y coordinar el pago.</p>
+        </div>
+
+        <div class="t-panel t-resumen-pedido">
+            <h2 style="font-size:1.6rem;margin-top:0">Tu pedido</h2>
+            {% for item in items %}
+                <div class="t-mini"><span>{{ item.cantidad }} × {{ item.producto.name }}</span><span>{{ item.subtotal|soles }}</span></div>
+            {% endfor %}
+            <div class="t-totales" style="max-width:none">
+                <div class="total"><span>Total</span><span>{{ total|soles }}</span></div>
+            </div>
+            <p class="t-nota">Si eliges empaque de regalo se suman {{ tarifa_empaque|soles }}.</p>
+            <button type="submit" class="t-btn" style="width:100%"><i class="bi bi-check2-circle"></i> Hacer mi pedido</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

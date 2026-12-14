@@ -1,0 +1,83 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Catálogo{% endblock %} · {% if store_settings %}{{ store_settings.store_name }}{% else %}Florería MYPE{% endif %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{% static 'css/tienda.css' %}" rel="stylesheet">
+</head>
+<body class="tienda">
+    <header class="t-header">
+        <div class="container">
+            <a href="{% url 'tienda_catalogo' %}" class="t-logo">
+                <i class="bi bi-flower1"></i>
+                {% if store_settings %}{{ store_settings.store_name }}{% else %}Florería MYPE{% endif %}
+            </a>
+            <nav class="t-nav">
+                {% with nombre=request.resolver_match.url_name %}
+                <a href="{% url 'tienda_catalogo' %}" class="{% if nombre == 'tienda_catalogo' or nombre == 'tienda_producto' %}activo{% endif %}">
+                    <i class="bi bi-flower2"></i> Catálogo
+                </a>
+                <a href="{% url 'tienda_mis_compras' %}" class="{% if 'compra' in nombre or nombre == 'tienda_ingresar' %}activo{% endif %}">
+                    <i class="bi bi-receipt"></i> Mis compras
+                </a>
+                <a href="{% url 'tienda_carrito' %}" class="{% if nombre == 'tienda_carrito' or nombre == 'tienda_checkout' %}activo{% endif %}">
+                    <i class="bi bi-bag"></i> Carrito
+                    {% if request.session.carrito_unidades %}<span class="t-contador">{{ request.session.carrito_unidades }}</span>{% endif %}
+                </a>
+                {% endwith %}
+                <a href="{% url 'login' %}" class="personal" title="Acceso para el personal de la tienda">
+                    <i class="bi bi-person-badge"></i> Personal
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        {% if messages %}
+        <div class="container">
+            {% for message in messages %}
+            <div class="t-mensaje {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="t-footer">
+        <div class="container">
+            <div class="t-footer-col" style="max-width:420px">
+                <strong class="serif" style="font-size:1.3rem">{% if store_settings %}{{ store_settings.store_name }}{% else %}Florería MYPE{% endif %}</strong>
+                <p>
+                    Flores frescas, arreglos y detalles hechos a mano en Puno,
+                    para acompañar cada momento especial.
+                </p>
+                <p class="t-firma">Un proyecto nacido en la UNA Puno 🌸</p>
+            </div>
+            <div class="t-footer-col">
+                <strong>Contacto</strong>
+                <p>
+                    <i class="bi bi-geo-alt"></i> Universidad Nacional del Altiplano (UNA Puno)<br>
+                    Puno - Perú<br>
+                    <i class="bi bi-whatsapp"></i> <a href="https://wa.me/51901437876?text=Hola%2C%20quiero%20hacer%20un%20pedido%20de%20flores%20%F0%9F%8C%B8" target="_blank" rel="noopener">901 437 876</a><br>
+                    <i class="bi bi-whatsapp"></i> <a href="https://wa.me/51981556892?text=Hola%2C%20quiero%20hacer%20un%20pedido%20de%20flores%20%F0%9F%8C%B8" target="_blank" rel="noopener">981 556 892</a>
+                </p>
+            </div>
+            <div class="t-footer-col" style="max-width:300px">
+                <strong>Entregas</strong>
+                <p>
+                    Hacemos entregas a domicilio en Puno.
+                    Los comprobantes de este sistema son internos y no tienen validez tributaria ante SUNAT.
+                </p>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
